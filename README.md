@@ -56,6 +56,13 @@ Windows has no per-process network counter without admin rights, so the Disk lis
 which counts disk reads and network downloads together; the row says so.
 These counters are read only while the card is open, so the closed pill costs nothing extra.
 
+On Windows, the right-click menu also has:
+
+- **Alerts**: a Windows notification when CPU or memory stays at or above 90 % (or 75 %, 95 %), or the temperature at or above 90 °C (or 80 °C, 95 °C), for over 1 minute. Each alert shows once, then again only after the value dropped 5 under the threshold and at least 30 minutes passed. **Send a test alert** checks that Windows shows them.
+- **Snooze alerts**: for 1 hour or until tomorrow morning (08:00); the hover card says until when.
+- **Compact pill**: values and bars without the labels.
+- **Show on every taskbar** (on by default): one more pill on each other monitor's taskbar, with the same card and menu.
+
 ## Install
 
 Get the code first: [download the latest release](https://github.com/Solarity-AI/system-stats-widget/releases/latest) and unzip it, or clone the repository.
@@ -64,7 +71,7 @@ Get the code first: [download the latest release](https://github.com/Solarity-AI
 
 Double-click `Install HW Widget (Windows).cmd`.
 
-It compiles the widget with the C# compiler built into Windows straight into `%LOCALAPPDATA%\Programs\HW Widget` (no SDK, no PowerShell, no downloads, no admin rights). If Windows or an antivirus refuses that folder, it builds into `windows\bin` inside the repository folder instead; then keep that folder where it is, because the Startup shortcut points into it. The widget then runs its self-test, adds a shortcut to your Startup folder and starts.
+It compiles the widget with the C# compiler built into Windows straight into `%LOCALAPPDATA%\Programs\HW Widget` (no SDK, no PowerShell, no downloads, no admin rights). If Windows or an antivirus refuses that folder, it builds into `windows\bin` inside the repository folder instead; then keep that folder where it is, because the Startup shortcut points into it. The widget then runs its self-test, adds a shortcut to your Startup folder, adds the per-user scheduled task `HW Widget watchdog` and starts. Every 5 minutes the watchdog starts the widget again if it stopped, or replaces it if it hung, but never after you chose Exit or turned off Start with Windows; it logs what it did to `watchdog.log` in the data folder.
 Updating is the same: run the installer again. The new build is compiled first, so a failed build leaves the running widget alone, and a build that fails its self-test is replaced by the previous version again.
 
 Started from a terminal inside a Store app (for example the Claude desktop app), the installer would only reach that app's private copy of your user folders, so the widget would vanish when the app closes and never start at sign-in. The installer notices this and runs the install through a one-time Task Scheduler task instead, then deletes the task. `--check-sandbox` only reports which case applies.
@@ -147,8 +154,9 @@ Each command removes the widget, its startup entry and its settings. Run it from
 
 | Platform | Command | What it checks |
 | --- | --- | --- |
-| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 103 sensor, helper, install, layout, formatting, busiest-process, full-screen, contrast and accessibility checks |
-| Windows | `windows\tests\scripts-test.ps1` | 46 build, install and uninstall checks (folder names with brackets, spaces, parentheses, `&`, `^`, `%41`, `!` and non-ASCII letters; a fresh self-test report; the Startup shortcut; rollback of a build that fails its self-test or exits with any other code; the Task Scheduler install; the uninstaller's cleanup when the widget can't remove itself) |
+| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 141 sensor, helper, install, layout, formatting, busiest-process, full-screen, contrast, accessibility, alert, snooze, watchdog and every-taskbar checks |
+| Windows | `windows\tests\scripts-test.ps1` | 52 build, install, uninstall and release-zip checks (folder names with brackets, spaces, parentheses, `&`, `^`, `%41`, `!` and non-ASCII letters; a fresh self-test report; the Startup shortcut; rollback of a build that fails its self-test or exits with any other code; the Task Scheduler install; the uninstaller's cleanup when the widget can't remove itself; the release zip and its checksum) |
+| Windows | `powershell -File tools\package.ps1` | Builds the release download in `dist\`: `hw-widget-windows.zip`, `SHA256SUMS.txt` and `release-notes.md`; fails when `AppInfo.Version`, the newest CHANGELOG version and the tag differ |
 | Windows | `windows\bin\HWWidget.exe --render <dir>` / `--probe <secs> <csv>` | PNG renders of every state / live sensor log |
 | Linux | `sh linux/tests/run-docker.sh` | 138 parser, sensor-tree, nvidia-smi, clock, contrast and model checks, 15 GNOME 42 module checks and 17 install and uninstall checks, in Docker on Debian trixie (GNOME 45+) and Ubuntu 22.04 (GNOME 42), plus PNG renders in `linux/tests/out` |
 | macOS | `sh macos/tests/run-docker.sh` | 74 model, parser, settings, contrast and menu-bar fit checks of the shared core, on Linux in Docker |

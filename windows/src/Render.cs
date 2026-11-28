@@ -134,7 +134,7 @@ namespace HwWidget
 
     public static class Painter
     {
-        public const float PillH = 34, PillPad = 8, CellW = 44;
+        public const float PillH = 34, PillPad = 8, CellW = 44, CompactCellW = 38;   // compact: the number and bar alone
         public const float CardW = 300, CardMargin = 14;
 
         // Metric colours: bar gradient + label tint for dark and light taskbars.
@@ -286,10 +286,12 @@ namespace HwWidget
         }
 
         // Everything the pill's image depends on: the same key draws the same pixels, so the repaint can be skipped.
-        internal static string PillKey(Cell[] cells, Palette p, float scale, bool hover)
+        internal static string PillKey(Cell[] cells, Palette p, float scale, bool hover) { return PillKey(cells, p, scale, hover, false); }
+
+        internal static string PillKey(Cell[] cells, Palette p, float scale, bool hover, bool compact)
         {
             System.Text.StringBuilder k = new System.Text.StringBuilder();
-            k.Append(p.Dark ? 'D' : 'L').Append('|').Append(scale.ToString("R", CultureInfo.InvariantCulture)).Append('|').Append(hover ? 'H' : '-');
+            k.Append(p.Dark ? 'D' : 'L').Append('|').Append(scale.ToString("R", CultureInfo.InvariantCulture)).Append('|').Append(hover ? 'H' : '-').Append(compact ? 'C' : '-');
             foreach (Cell c in cells)
                 k.Append('|').Append(c.Label).Append('/').Append(c.Value).Append('/').Append(double.IsNaN(c.Frac) ? "-" : c.Frac.ToString("0.000", CultureInfo.InvariantCulture))
                  .Append('/').Append(c.Level).Append('/').Append(c.Bar1.ToArgb()).Append('/').Append(c.Bar2.ToArgb())
@@ -348,16 +350,22 @@ namespace HwWidget
             return bb;
         }
 
-        public static Size PillSize(int cells, float scale)
+        public static Size PillSize(int cells, float scale) { return PillSize(cells, scale, false); }
+
+        public static Size PillSize(int cells, float scale, bool compact)
         {
-            return new Size((int)Math.Ceiling((PillPad * 2 + CellW * cells) * scale), (int)Math.Ceiling(PillH * scale));
+            return new Size((int)Math.Ceiling((PillPad * 2 + (compact ? CompactCellW : CellW) * cells) * scale), (int)Math.Ceiling(PillH * scale));
         }
 
         // ------------------------------------------------------------------ the taskbar pill
-        public static Bitmap Pill(Cell[] cells, Palette p, float scale, bool hover)
+        public static Bitmap Pill(Cell[] cells, Palette p, float scale, bool hover) { return Pill(cells, p, scale, hover, false); }
+
+        // Compact (the menu's Compact pill): each cell shows its number and bar without the label, in a narrower cell.
+        public static Bitmap Pill(Cell[] cells, Palette p, float scale, bool hover, bool compact)
         {
+            float CellW = compact ? CompactCellW : Painter.CellW;
             float W = PillPad * 2 + CellW * cells.Length, H = PillH;
-            Size sz = PillSize(cells.Length, scale);
+            Size sz = PillSize(cells.Length, scale, compact);
             Bitmap bmp = new Bitmap(sz.Width, sz.Height, PixelFormat.Format32bppArgb);
             using (Graphics g = Prep(bmp, scale))
             {
@@ -401,10 +409,11 @@ namespace HwWidget
                         Cell c = cells[i];
                         float x = PillPad + i * CellW;
                         if (i > 0) g.DrawLine(sep, x, 9.5f, x, H - 9.5f);
-                        Text(g, c.Label, lf, c.LabelColor, new RectangleF(x, 3.7f, CellW, 9.4f), StringAlignment.Center);
+                        if (!compact) Text(g, c.Label, lf, c.LabelColor, new RectangleF(x, 3.7f, CellW, 9.4f), StringAlignment.Center);
                         bool unknown = c.Value == Fmt.Dash;
-                        Text(g, unknown ? "\u2013" : c.Value, vf, unknown ? Alpha(p.SubText, 150) : c.ValueColor, new RectangleF(x - 2, unknown ? 12.6f : 11.6f, CellW + 4, 15f), StringAlignment.Center);
-                        Bar(g, new RectangleF(x + 8, 27f, CellW - 16, 2.6f), c.Frac, c.Bar1, c.Bar2, p);
+                        float vy = compact ? 5.6f : 11.6f;
+                        Text(g, unknown ? "\u2013" : c.Value, vf, unknown ? Alpha(p.SubText, 150) : c.ValueColor, new RectangleF(x - 2, unknown ? vy + 1 : vy, CellW + 4, 15f), StringAlignment.Center);
+                        Bar(g, new RectangleF(x + (compact ? 7 : 8), compact ? 24f : 27f, CellW - (compact ? 14 : 16), 2.6f), c.Frac, c.Bar1, c.Bar2, p);
                     }
                 }
             }
@@ -512,13 +521,19 @@ namespace HwWidget
             return rows;
         }
 
-        public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned)
+        public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned) { return Card(s, fahrenheit, p, scale, pinned, null); }
+
+        public const float NoteH = 18;
+
+        // note: a line above the footer, e.g. "Alerts snoozed until tomorrow 08:00"; null = none.
+        public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned, string note)
         {
             List<Row> rows = CardRows(s, fahrenheit, p);
             const float HeadH = 40, FootH = 28, M = CardMargin;
             float rowsH = 0;
             foreach (Row r0 in rows) rowsH += RowHeight(r0);
-            float W = CardW + M * 2, H = HeadH + rowsH + FootH + M * 2;
+            float noteH = string.IsNullOrEmpty(note) ? 0 : NoteH;
+            float W = CardW + M * 2, H = HeadH + rowsH + noteH + FootH + M * 2;
             Bitmap bmp = new Bitmap((int)Math.Ceiling(W * scale), (int)Math.Ceiling(H * scale), PixelFormat.Format32bppArgb);
             using (Graphics g = Prep(bmp, scale))
             {
@@ -569,6 +584,11 @@ namespace HwWidget
                             ty += TopLineH;
                         }
                         y += RowHeight(r);
+                    }
+                    if (noteH > 0)
+                    {
+                        Text(g, note, ff, p.Warn, new RectangleF(x, y + 2, w, noteH - 2), StringAlignment.Near);
+                        y += noteH;
                     }
                     Text(g, pinned ? "Click to unpin · right-click for options" : "Click to pin · right-click for options",
                          ff, p.SubText, new RectangleF(x, y + 2, w, FootH - 6), StringAlignment.Near);

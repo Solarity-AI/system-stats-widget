@@ -49,7 +49,7 @@ namespace HwWidget
         {
             Directory.CreateDirectory(dir);
             float[] scales = { 1f, 1.25f, 1.5f, 2f };
-            string[] kinds = { "normal", "warm", "hot", "unknown", "top", "live" };
+            string[] kinds = { "normal", "warm", "hot", "unknown", "top", "live", "compact", "compact-hot", "snoozed" };
             HwSnapshot live;
             using (HwSampler smp = new HwSampler())
             {
@@ -63,10 +63,11 @@ namespace HwWidget
                 Color bar = dark ? Palette.Hex("#1C1C1C") : Palette.Hex("#EEEEEE");
                 foreach (string k in kinds)
                 {
-                    HwSnapshot s = k == "live" ? live : Fake(k);
+                    bool compact = k.StartsWith("compact");
+                    HwSnapshot s = k == "live" ? live : k == "compact-hot" ? Fake("hot") : compact || k == "snoozed" ? Fake("normal") : Fake(k);
                     foreach (float sc in scales)
                     {
-                        using (Bitmap pill = Painter.Pill(Painter.Cells(s, false, Fourth.Auto, true, p), p, sc, false))
+                        using (Bitmap pill = Painter.Pill(Painter.Cells(s, false, Fourth.Auto, true, p), p, sc, false, compact))
                         using (Bitmap canvas = new Bitmap(pill.Width + (int)(48 * sc), (int)(48 * sc), PixelFormat.Format32bppArgb))
                         {
                             using (Graphics g = Graphics.FromImage(canvas))
@@ -78,7 +79,7 @@ namespace HwWidget
                             n++;
                         }
                     }
-                    using (Bitmap card = Painter.Card(s, false, p, 1.25f, k == "hot"))
+                    using (Bitmap card = Painter.Card(s, false, p, 1.25f, k == "hot", k == "snoozed" ? "Alerts snoozed until tomorrow 08:00" : null))
                     using (Bitmap canvas = new Bitmap(card.Width + 40, card.Height + 40, PixelFormat.Format32bppArgb))
                     {
                         using (Graphics g = Graphics.FromImage(canvas))
@@ -144,6 +145,148 @@ namespace HwWidget
                 }
             }
             return 0;
+        }
+
+        // Wave 2 (2026-11-28): compact pill, alerts and snooze. No check shows a notification or touches the real settings.
+        static void WaveTwoChecks(Action<string, bool> check)
+        {
+            Palette dp = Palette.For(true);
+            Cell[] cells = Painter.Cells(Fake("normal"), false, Fourth.Auto, true, dp);
+            Size cs = Painter.PillSize(5, 1.25f, true);
+            check("compact: 5 cells 206x34 DIP -> 258x43 px at 125%, the normal pill unchanged", cs.Width == 258 && cs.Height == 43 && Painter.PillSize(5, 1.25f, false) == Painter.PillSize(5, 1.25f));
+            using (Bitmap b = Painter.Pill(cells, dp, 1.25f, false, true)) check("compact: the drawn pill has the compact size", b.Size == cs);
+            check("compact: a compact pill is drawn again, not taken for the normal one", Painter.PillKey(cells, dp, 1.25f, false, true) != Painter.PillKey(cells, dp, 1.25f, false));
+
+            Settings d = Settings.Parse(new string[0]);
+            check("settings: new keys default to compact off, every taskbar on, alerts on at 90% and 90 C, not snoozed",
+                !d.Compact && d.AllTaskbars && d.Alerts && d.AlertAt.Length == 1 && d.AlertAt[0] == 90 && d.AlertTempC.Length == 1 && d.AlertTempC[0] == 90 && d.SnoozeUntil == 0);
+            Settings w = Settings.Parse(new string[] { "compact=on", "all_taskbars=off", "alerts=off", "alert_at=75, 95,95,42", "alert_temp=", "snooze_until=1800000000" });
+            Settings back = Settings.Parse(w.Text().Split(new string[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries));
+            check("settings: alert thresholds keep only the choices, each once, highest first", w.AlertAt.Length == 2 && w.AlertAt[0] == 95 && w.AlertAt[1] == 75 && w.AlertTempC.Length == 0);
+            check("settings: every new key survives a save and a read", back.Compact && !back.AllTaskbars && !back.Alerts && back.AlertAt.Length == 2 && back.AlertAt[0] == 95 && back.AlertTempC.Length == 0 && back.SnoozeUntil == 1800000000 &&
+                back.IntervalSec == w.IntervalSec && back.Download == w.Download && back.OffsetFromRight == w.OffsetFromRight);
+
+            // Alerts: due only after 60 s at or above the threshold, once, then again only after dropping 5 under it and 30 min.
+            Settings a = Settings.Parse(new string[] { "alert_at=90,75", "alert_temp=90" });
+            AlertTracker tr = new AlertTracker();
+            long t0 = 1800000000000L;
+            bool early = tr.Due(95, 10, 50, "CPU temperature", a, t0).Count == 0 && tr.Due(95, 10, 50, "CPU temperature", a, t0 + 59000).Count == 0;
+            List<Alert> due = tr.Due(95, 10, 50, "CPU temperature", a, t0 + 60000);
+            check("alerts: CPU at 95% is due after 60 s, not before", early && due.Count == 1 && due[0].Title == "HW Widget: CPU at 95%" && due[0].Text.StartsWith("Above 90% for over 1 minute"));
+            check("alerts: only the highest crossed threshold is shown, the lower one goes with it", due.Count == 1 && due[0].Covers.Length == 2);
+            tr.Shown(due[0], t0 + 60000);
+            check("alerts: a shown alert is not shown again while the value stays high", tr.Due(95, 10, 50, "CPU temperature", a, t0 + 3600000).Count == 0);
+            tr.Due(87, 10, 50, "CPU temperature", a, t0 + 3700000);
+            bool notRearmed = tr.Due(95, 10, 50, "CPU temperature", a, t0 + 3800000).Count == 0 && tr.Due(95, 10, 50, "CPU temperature", a, t0 + 3860000).Count == 0;
+            tr.Due(84, 10, 50, "CPU temperature", a, t0 + 3900000);
+            tr.Due(95, 10, 50, "CPU temperature", a, t0 + 4000000);
+            check("alerts: 87% does not re-arm a 90% alert, 84% does", notRearmed && tr.Due(95, 10, 50, "CPU temperature", a, t0 + 4060000).Count == 1);
+            AlertTracker cool = new AlertTracker();
+            cool.Due(92, 10, 50, "CPU temperature", a, t0);
+            List<Alert> c1 = cool.Due(92, 10, 50, "CPU temperature", a, t0 + 60000);
+            cool.Shown(c1[0], t0 + 60000);
+            cool.Due(40, 10, 50, "CPU temperature", a, t0 + 120000);
+            cool.Due(92, 10, 50, "CPU temperature", a, t0 + 180000);
+            check("alerts: the same alert waits 30 minutes even after re-arming", cool.Due(92, 10, 50, "CPU temperature", a, t0 + 240000).Count == 0 && cool.Due(92, 10, 50, "CPU temperature", a, t0 + 60000 + AlertTracker.CooldownMs).Count == 1);
+            AlertTracker dip = new AlertTracker();
+            dip.Due(95, 10, 50, "CPU temperature", a, t0);
+            dip.Due(60, 10, 50, "CPU temperature", a, t0 + 30000);
+            check("alerts: a dip under the threshold restarts the 60 s", dip.Due(95, 10, 50, "CPU temperature", a, t0 + 61000).Count == 0 && dip.Due(95, 10, 50, "CPU temperature", a, t0 + 121000).Count == 1);
+            AlertTracker unk = new AlertTracker();
+            unk.Due(double.NaN, double.NaN, double.NaN, "CPU temperature", a, t0);
+            check("alerts: unknown values never alert", unk.Due(double.NaN, double.NaN, double.NaN, "CPU temperature", a, t0 + 120000).Count == 0);
+            AlertTracker mt = new AlertTracker();
+            mt.Due(10, 91, 93, "CPU temperature", a, t0);
+            List<Alert> both = mt.Due(10, 91, 93, "CPU temperature", a, t0 + 60000);
+            check("alerts: memory and temperature have their own wording", both.Count == 2 && both[0].Title == "HW Widget: memory at 91% used" && both[1].Title == "HW Widget: CPU temperature 93°C" && both[1].Text == "Above 90°C for over 1 minute.");
+            Settings af = Settings.Parse(new string[] { "alert_temp=90", "unit=F" });
+            AlertTracker ft = new AlertTracker();
+            ft.Due(10, 10, 93, "GPU temperature", af, t0);
+            List<Alert> fd = ft.Due(10, 10, 93, "GPU temperature", af, t0 + 60000);
+            check("alerts: in Fahrenheit the alert says 199°F above 194°F", fd.Count == 1 && fd[0].Title == "HW Widget: GPU temperature 199°F" && fd[0].Text.StartsWith("Above 194°F"));
+            AlertTracker rt = new AlertTracker();
+            rt.Due(95, 10, 50, "CPU temperature", a, t0);
+            List<Alert> r1 = rt.Due(95, 10, 50, "CPU temperature", a, t0 + 60000);
+            rt.Failed(r1[0], t0 + 60000);
+            check("alerts: a notification Windows refused is tried again after 15 minutes", rt.Due(95, 10, 50, "CPU temperature", a, t0 + 120000).Count == 0 && rt.Due(95, 10, 50, "CPU temperature", a, t0 + 60000 + AlertTracker.RetryMs).Count == 1);
+
+            // Snooze: due alerts wait until it ends; "off" and a far-future (damaged) value mean not snoozed.
+            Settings sn = Settings.Parse(new string[] { "alert_at=90", "snooze_until=" + (t0 / 1000 + 3600).ToString(CultureInfo.InvariantCulture) });
+            AlertTracker st = new AlertTracker();
+            st.Due(95, 10, 50, "CPU temperature", sn, t0);
+            bool held = st.Due(95, 10, 50, "CPU temperature", sn, t0 + 60000).Count == 0;
+            check("snooze: an alert due while snoozed shows once the snooze ends", held && st.Due(95, 10, 50, "CPU temperature", sn, t0 + 3601000).Count == 1);
+            Settings off = Settings.Parse(new string[] { "alerts=off" });
+            AlertTracker ot = new AlertTracker();
+            ot.Due(95, 10, 50, "CPU temperature", off, t0);
+            check("alerts: Show alerts off shows nothing", ot.Due(95, 10, 50, "CPU temperature", off, t0 + 60000).Count == 0);
+            Settings far = Settings.Parse(new string[] { "snooze_until=" + (t0 / 1000 + 9 * 86400).ToString(CultureInfo.InvariantCulture) });
+            check("snooze: a snooze over 2 days away counts as damage, not as snoozed", !Alerts.Snoozed(far, t0 / 1000) && Alerts.Snoozed(sn, t0 / 1000) && !Alerts.Snoozed(sn, t0 / 1000 + 3600));
+            DateTime evening = new DateTime(2026, 11, 28, 21, 30, 0, DateTimeKind.Local), night = new DateTime(2026, 11, 29, 2, 0, 0, DateTimeKind.Local);
+            long morning = Alerts.SnoozeUntil("morning", evening), early2 = Alerts.SnoozeUntil("morning", night);
+            check("snooze: 1 hour, tomorrow 08:00, the same morning before 05:00, off",
+                Alerts.SnoozeUntil("1h", evening) == Alerts.UnixSec(evening.ToUniversalTime()) + 3600 && Alerts.SnoozeUntil("off", evening) == 0 &&
+                Alerts.FormatSnoozeEnd(morning, evening) == "tomorrow 08:00" && Alerts.FormatSnoozeEnd(early2, night) == "today 08:00" &&
+                Alerts.FormatSnoozeEnd(Alerts.SnoozeUntil("1h", evening), evening) == "today 22:30");
+            check("alerts: the menu title names the thresholds", Alerts.MenuTitle(a) == "Alerts: on (75%, 90%, 90°C)" && Alerts.MenuTitle(off) == "Alerts: off" &&
+                Alerts.MenuTitle(Settings.Parse(new string[] { "alert_at=", "alert_temp=" })) == "Alerts: on" && Alerts.MenuTitle(af) == "Alerts: on (90%, 194°F)");
+            check("alerts: the test alert names the lowest thresholds", Alerts.TestText(a) == "You will be told when CPU or memory at 75% used or a temperature of 90°C lasts over 1 minute.");
+            check("alerts: toggling a threshold adds or removes it", Alerts.Toggle(new int[] { 90 }, 75).Length == 2 && Alerts.Toggle(new int[] { 90, 75 }, 90).Length == 1 && Alerts.Toggle(new int[] { 90, 75 }, 90)[0] == 75);
+            string xml = Toast.Xml("A <b> & \"c\"", "x'y");
+            check("toast: the notification text is escaped and names HW Widget", xml.Contains("A &lt;b&gt; &amp; &quot;c&quot;") && xml.Contains("x&apos;y") && xml.Contains("placement=\"attribution\">HW Widget<") && xml.Contains("launch=\"" + AppInfo.HomeUrl + "\""));
+            using (Bitmap plain = Painter.Card(Fake("normal"), false, dp, 1f, false))
+            using (Bitmap noted = Painter.Card(Fake("normal"), false, dp, 1f, false, "Alerts snoozed until tomorrow 08:00"))
+                check("card: a snooze line adds 18 DIP above the footer", noted.Height - plain.Height == 18);
+            WatchdogChecks(check);
+            EveryTaskbarChecks(check);
+        }
+
+        // "Show on every taskbar": where a pill on another monitor's taskbar goes, and 1 pill per taskbar.
+        static void EveryTaskbarChecks(Action<string, bool> check)
+        {
+            Native.RECT bar = new Native.RECT(); bar.Left = 1920; bar.Right = 4480; bar.Top = 1392; bar.Bottom = 1440;
+            Native.RECT work = new Native.RECT(); work.Left = 1920; work.Right = 4480; work.Top = 0; work.Bottom = 1392;
+            Size sz = Painter.PillSize(5, 1.25f);
+            Point p = ZOrder.OtherBarPoint(bar, work, sz, 1.25f, new List<Native.RECT>());
+            check("every taskbar: the other pill sits 200 DIP before that taskbar's right end (its clock), centred", p.X == 4480 - 250 - 8 - sz.Width && p.Y == 1392 + (48 - sz.Height) / 2);
+            Native.RECT other = new Native.RECT(); other.Left = p.X + 10; other.Right = p.X + 90; other.Top = 1396; other.Bottom = 1436;
+            Point q = ZOrder.OtherBarPoint(bar, work, sz, 1.25f, new List<Native.RECT> { other });
+            check("every taskbar: it steps left past another widget's pill on that taskbar", q.X == other.Left - 8 - sz.Width && q.Y == p.Y);
+            Native.RECT vbar = new Native.RECT(); vbar.Left = 1920; vbar.Right = 1968; vbar.Top = 0; vbar.Bottom = 1440;
+            Native.RECT vwork = new Native.RECT(); vwork.Left = 1968; vwork.Right = 4480; vwork.Top = 0; vwork.Bottom = 1440;
+            Point v = ZOrder.OtherBarPoint(vbar, vwork, sz, 1.25f, new List<Native.RECT>());
+            check("every taskbar: on a vertical taskbar it floats in that monitor's bottom-right corner", v.X == 4480 - sz.Width - 16 && v.Y == 1440 - sz.Height - 16);
+            List<IntPtr> add, remove;
+            IntPtr a = new IntPtr(11), b = new IntPtr(22), c = new IntPtr(33);
+            ZOrder.SyncBars(new List<IntPtr> { a, b }, new List<IntPtr> { b, c }, out add, out remove);
+            bool moved = add.Count == 1 && add[0] == c && remove.Count == 1 && remove[0] == a;
+            ZOrder.SyncBars(new List<IntPtr> { a, b }, new List<IntPtr>(), out add, out remove);
+            check("every taskbar: 1 pill per other taskbar; a gone taskbar or the setting off removes its pill", moved && add.Count == 0 && remove.Count == 2);
+        }
+
+        // The watchdog's decision, heartbeat and task, and that a test install never touches scheduled tasks.
+        static void WatchdogChecks(Action<string, bool> check)
+        {
+            bool st;
+            check("watchdog: Start with Windows off or Exit chosen: nothing happens", Watchdog.Decide(false, false, false, 1e9, false, true, out st) == "none" && !st && Watchdog.Decide(true, true, false, 1e9, false, true, out st) == "none");
+            check("watchdog: not running: start it", Watchdog.Decide(true, false, false, 0, true, false, out st) == "start" && !st);
+            check("watchdog: a fresh heartbeat: nothing", Watchdog.Decide(true, false, true, 20, false, true, out st) == "none" && !st);
+            check("watchdog: stale and not responding: replace", Watchdog.Decide(true, false, true, 180, false, false, out st) == "replace" && st);
+            check("watchdog: stale but responding (just after sleep): only marked stale, replaced on the 2nd stale check",
+                Watchdog.Decide(true, false, true, 600, true, false, out st) == "none" && st && Watchdog.Decide(true, false, true, 900, true, true, out st) == "replace");
+            check("watchdog: no heartbeat file counts as stale", Watchdog.Decide(true, false, true, double.MaxValue, false, false, out st) == "replace");
+            int pid; DateTime at;
+            DateTime when = new DateTime(2026, 11, 28, 20, 15, 0, DateTimeKind.Utc);
+            check("watchdog: the heartbeat holds the pid and UTC time, written every 20 s",
+                Watchdog.BeatText(1234, when) == "1234 2026-11-28T20:15:00Z" && Watchdog.ParseBeat("1234 2026-11-28T20:15:00Z\r\n", out pid, out at) && pid == 1234 && at == when &&
+                !Watchdog.ParseBeat("x 2026", out pid, out at) && !Watchdog.ParseBeat("", out pid, out at) && Watchdog.BeatTicks * 250 == 20000);
+            check("watchdog: install and uninstall with --startup <folder> leave scheduled tasks alone",
+                !SelfInstall.TouchesTasks(InstallArgs.Parse(new string[] { "--install", "--startup", @"C:\x", "--no-launch" }, 1)) && SelfInstall.TouchesTasks(InstallArgs.Parse(new string[] { "--install" }, 1)));
+            string xml = Watchdog.TaskXml(@"C:\A & B\HWWidget.exe", "S-1-5-21-1", new DateTime(2026, 11, 28, 14, 1, 0));
+            check("watchdog: the task runs --watchdog every 5 minutes as the user, also on battery, 1 at a time",
+                xml.Contains("<Command>\"C:\\A &amp; B\\HWWidget.exe\"</Command><Arguments>--watchdog</Arguments>") && xml.Contains("<Interval>PT5M</Interval>") &&
+                xml.Contains("<StartBoundary>2026-11-28T14:01:00</StartBoundary>") && xml.Contains("<UserId>S-1-5-21-1</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel>") &&
+                xml.Contains("<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>") && xml.Contains("<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>"));
         }
 
         public static int SelfTest(string outFile)
@@ -513,6 +656,8 @@ namespace HwWidget
                     (!userOwned || double.IsNaN(HelperFile.ReadFrom(readingBox, true, nowRead, out hsrc2))) && double.IsNaN(HelperFile.ReadFrom(readingBox, false, nowRead, out hsrc2)));
             }
             finally { try { Directory.Delete(readingBox, true); } catch { } }
+
+            WaveTwoChecks(check);
 
             lines.Add(string.Format("{0} passed, {1} failed", pass, fail));
             File.WriteAllLines(outFile, lines.ToArray());

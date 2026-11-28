@@ -153,6 +153,7 @@ namespace HwWidget
 
             // The widget starts even when the shortcut fails: the installer then says it is running.
             bool linked = Startup.Set(true, a.StartupDir);
+            if (TouchesTasks(a)) Watchdog.Register(exe);
             if (!a.NoLaunch) try { Process.Start(exe); } catch { }
             return Outcome(linked, a.CpuTemp, delegate { return HelperSetup.RunElevated("--install-helper"); });
         }
@@ -167,8 +168,13 @@ namespace HwWidget
             return Ok;
         }
 
+        // The watchdog task is registered and deleted only for the real Startup folder: a test run with --startup
+        // <scratch folder> never touches the computer's scheduled tasks.
+        internal static bool TouchesTasks(InstallArgs a) { return a.StartupDir == null; }
+
         public static int Uninstall(InstallArgs a)
         {
+            if (TouchesTasks(a)) Watchdog.Unregister();
             Startup.Set(false, a.StartupDir);
             if (a.KeepHelper) return Ok;
             if (HelperSetup.Installed) HelperSetup.RunElevated("--uninstall-helper");

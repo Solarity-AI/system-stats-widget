@@ -97,6 +97,24 @@ namespace HwWidget
             return new Point(Math.Max(minX, x), y);
         }
 
+        // A pill on another taskbar: those keep their clock at the right end, so it sits 200 DIP before that end (as
+        // the Claude and Codex usage widgets do), stepped left past other pills; on a vertical bar it floats in the
+        // work area's bottom-right corner like the main pill.
+        public static Point OtherBarPoint(Native.RECT bar, Native.RECT work, Size sz, float scale, List<Native.RECT> obstacles)
+        {
+            int gap = (int)Math.Round(6 * scale);
+            if (bar.Height > bar.Width) return new Point(work.Right - sz.Width - gap * 2, work.Bottom - sz.Height - gap * 2);
+            return PillPoint(bar, bar.Right - (int)Math.Round(200 * scale), sz, scale, -1, obstacles);
+        }
+
+        // Which other-taskbar pills to add and which to remove so there is exactly 1 per wanted taskbar.
+        public static void SyncBars(List<IntPtr> have, List<IntPtr> want, out List<IntPtr> add, out List<IntPtr> remove)
+        {
+            add = new List<IntPtr>(); remove = new List<IntPtr>();
+            foreach (IntPtr h in have) if (!want.Contains(h)) remove.Add(h);
+            foreach (IntPtr w in want) if (!have.Contains(w) && !add.Contains(w)) add.Add(w);
+        }
+
         // The hover card's top on a horizontal bar: above a bar in the lower half of the monitor, below one at the top.
         public static int CardY(Native.RECT bar, Native.RECT mon, int cardHeight, int margin, int gap)
         {
