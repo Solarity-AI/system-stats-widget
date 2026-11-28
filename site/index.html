@@ -68,7 +68,7 @@ h1 .grad{background:linear-gradient(90deg,var(--teal-a),var(--teal-b));-webkit-b
 .stage{margin:46px auto 0;max-width:980px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px 24px 0;overflow:hidden}
 .cards{display:flex;gap:10px;justify-content:center;align-items:flex-end;flex-wrap:wrap}
 .cards img{width:min(360px,100%)}
-.taskbar{margin:18px -24px 0;background:#132445;border-top:1px solid #23355a;display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:6px 18px;flex-wrap:wrap}
+.taskbar{margin:18px -24px 0;background:#1c1c1c;border-top:1px solid #2e2e2e;display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:6px 18px;flex-wrap:wrap}
 .taskbar img{height:48px;width:auto}
 .taskbar .clock{color:#e6ecf5;font-size:13px;line-height:1.25;text-align:right;margin-left:10px}
 section{padding:72px 0}
@@ -91,7 +91,7 @@ h2{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-
 .shots figure{margin:0;flex:1 1 300px;max-width:400px}
 .shots figcaption{text-align:center;color:var(--mute);font-size:14px;margin-top:6px}
 .pills{display:grid;gap:14px;justify-items:center;margin-top:30px}
-.pills figure{margin:0;background:#132445;border-radius:12px;padding:8px 14px}
+.pills figure{margin:0;background:#1c1c1c;border-radius:12px;padding:8px 14px}
 .pills img{height:48px;width:auto}
 .pills figcaption{color:#c5cfdd;font-size:13px;text-align:center;margin-top:2px}
 .steps{counter-reset:s;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:0;margin:0;list-style:none}
@@ -159,7 +159,6 @@ footer a{color:var(--dim)}
     </div>
     <div class="taskbar">
       <img src="images/pill.png" alt="Pill: TEMP 61°, CPU 23%, RAM 58%, GPU 12%, DOWN 178K, each with a small bar" width="568" height="96">
-      <span class="clock" aria-hidden="true">19:58<br>28-Nov-26</span>
     </div>
   </div>
 </div>
@@ -169,7 +168,7 @@ footer a{color:var(--dim)}
     <h2>What matters, at a glance</h2>
     <p class="sub">Glance at the pill, hover for the card, click to pin it, right-click for settings.</p>
     <div class="grid">
-      <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0z"/></svg></div><h3>5 numbers in 1 pill</h3><p>Temperature, CPU, memory, GPU (or disk when there is no GPU) and download speed. Each turns amber, then red, as it gets high.</p></div>
+      <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0z"/></svg></div><h3>5 numbers in 1 pill</h3><p>Temperature, CPU, memory, GPU (or disk when there is no GPU) and download speed. Temperature, CPU, memory and GPU turn amber, then red, as they get high.</p></div>
       <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h13"/></svg></div><h3>The busiest programs</h3><p>The card lists the 3 busiest programs under CPU, memory, each GPU and disk. <b>Show all programs</b> opens every program in a list you can search, filter and sort.</p></div>
       <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 18l6-6 4 4 6-8"/></svg></div><h3>The last 24 hours</h3><p>A chart of CPU and temperature, from 5-minute averages kept for 15 days on your PC, with the day's peak and the 15-day peak.</p></div>
       <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2zM10 21h4"/></svg></div><h3>Alerts you can snooze</h3><p>A Windows notification when CPU or memory stays high, or the temperature stays hot, for over a minute. Snooze them for an hour or until tomorrow morning.</p></div>
@@ -186,7 +185,7 @@ footer a{color:var(--dim)}
       <p class="sub">Open the card and each metric lists its 3 busiest programs: CPU as a share of all cores, memory as Task Manager shows it, each GPU's busiest engine, and data read for disk.</p>
       <ul class="pace">
         <li><span class="dot" style="background:var(--teal)"></span><span><b>Read only while you look:</b> the per-program counters run only while the card or the list is open.</span></li>
-        <li><span class="dot" style="background:#f2c97d"></span><span><b>Copies merged:</b> 10 copies of a browser count as 1 row.</span></li>
+        <li><span class="dot" style="background:#f2c97d"></span><span><b>Copies merged:</b> copies of a program count as 1 row.</span></li>
         <li><span class="dot" style="background:var(--red)"></span><span><b>Show all programs:</b> search by name, show only programs using the CPU, the GPU or reading data, and click a column to sort.</span></li>
       </ul>
     </div>
@@ -241,7 +240,7 @@ footer a{color:var(--dim)}
       <li>No network calls, no telemetry, no analytics, no account</li>
       <li>No admin rights; the optional CPU temperature helper asks once</li>
       <li>Edit <code>settings.ini</code> by hand and the widget picks it up while running</li>
-      <li>The source is open: build it yourself and read every line</li>
+      <li>The source is in the repository: the installer builds it on your PC</li>
     </ul>
   </div>
 </section>
