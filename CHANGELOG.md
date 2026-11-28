@@ -2,12 +2,14 @@
 
 ## Unreleased
 
+## 1.3.0 (2026-11-28)
+
 Windows right-click menu:
 
 - New "Refresh now": reads the sensors again at once instead of waiting for the next refresh.
 - New "Open data folder": opens the folder with the saved settings.
 - New "Uninstall...": asks first, then runs `Uninstall HW Widget (Windows).cmd` from the folder you installed from; it is greyed out when that file can't be found.
-- New "About (version 1.2.5)": opens the project page.
+- New "About (version 1.3.0)": opens the project page.
 
 Windows widget:
 
