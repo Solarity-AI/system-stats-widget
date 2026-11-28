@@ -30,9 +30,11 @@ namespace HwWidget
         public int[] AlertAt = { 90 };            // CPU and memory, % used (choices in HwWidget.Alerts.UsageChoices)
         public int[] AlertTempC = { 90 };         // temperature, °C (choices in HwWidget.Alerts.TempChoices)
         public long SnoozeUntil;                  // Unix seconds; 0 = not snoozed
+        public string ViewSearch = "", ViewShow = "", ViewSort = "cpu";   // the "Show all programs" window
+        public Action Saved;                      // called after each save (the live reload skips the widget's own writes)
 
         public static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HWWidget"); } }
-        static string FilePath { get { return Path.Combine(Dir, "settings.ini"); } }
+        internal static string FilePath { get { return Path.Combine(Dir, "settings.ini"); } }
 
         public static Settings Load()
         {
@@ -42,13 +44,18 @@ namespace HwWidget
             return new Settings();
         }
 
-        internal static Settings Parse(IEnumerable<string> lines)
+        internal static Settings Parse(IEnumerable<string> lines) { int keys; return Parse(lines, out keys); }
+
+        // keys: how many lines had a key=value form.
+        internal static Settings Parse(IEnumerable<string> lines, out int keys)
         {
             Settings s = new Settings();
+            keys = 0;
             foreach (string line in lines)
             {
                 int eq = line.IndexOf('=');
                 if (eq <= 0) continue;
+                keys++;
                 string k = line.Substring(0, eq).Trim().ToLowerInvariant(), v = line.Substring(eq + 1).Trim();
                 int n;
                 if (k == "interval" && int.TryParse(v, out n) && (n == 1 || n == 2 || n == 5)) s.IntervalSec = n;
@@ -62,8 +69,40 @@ namespace HwWidget
                 else if (k == "alert_at") s.AlertAt = Ints(v, HwWidget.Alerts.UsageChoices);
                 else if (k == "alert_temp") s.AlertTempC = Ints(v, HwWidget.Alerts.TempChoices);
                 else if (k == "snooze_until") { long l; if (long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out l) && l > 0) s.SnoozeUntil = l; }
+                else if (k == "view.search") s.ViewSearch = v;
+                else if (k == "view.show" && Array.IndexOf(ProcView.ShowKeys, v) >= 0) s.ViewShow = v;
+                else if (k == "view.sort" && (v == "cpu" || v == "memory" || v == "gpu" || v == "read" || v == "name")) s.ViewSort = v;
             }
             return s;
+        }
+
+        // For the live reload: false when the file can't be read now (locked, half written) or has no setting in it,
+        // so the caller keeps its last good settings and tries again.
+        internal static bool TryRead(string path, out Settings s)
+        {
+            s = null;
+            try
+            {
+                string text;
+                using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (StreamReader r = new StreamReader(fs, Encoding.UTF8, true))
+                    text = r.ReadToEnd();
+                int keys;
+                Settings read = Parse(text.Replace("\r", "").Split('\n'), out keys);
+                if (keys == 0) return false;
+                s = read;
+                return true;
+            }
+            catch { return false; }
+        }
+
+        // Every saved value from o, in place: the menu, the window and the sampler keep using this same object.
+        internal void CopyFrom(Settings o)
+        {
+            IntervalSec = o.IntervalSec; Fahrenheit = o.Fahrenheit; FourthMetric = o.FourthMetric; OffsetFromRight = o.OffsetFromRight;
+            Download = o.Download; Compact = o.Compact; AllTaskbars = o.AllTaskbars; Alerts = o.Alerts;
+            AlertAt = (int[])o.AlertAt.Clone(); AlertTempC = (int[])o.AlertTempC.Clone(); SnoozeUntil = o.SnoozeUntil;
+            ViewSearch = o.ViewSearch; ViewShow = o.ViewShow; ViewSort = o.ViewSort;
         }
 
         // "90, 75" -> {90, 75}: only the listed choices, each once, highest first; an empty value means none.
@@ -90,9 +129,10 @@ namespace HwWidget
         internal string Text()
         {
             return string.Format(CultureInfo.InvariantCulture,
-                "interval={0}\r\nunit={1}\r\nfourth={2}\r\noffset={3}\r\ndownload={4}\r\ncompact={5}\r\nall_taskbars={6}\r\nalerts={7}\r\nalert_at={8}\r\nalert_temp={9}\r\nsnooze_until={10}\r\n",
+                "interval={0}\r\nunit={1}\r\nfourth={2}\r\noffset={3}\r\ndownload={4}\r\ncompact={5}\r\nall_taskbars={6}\r\nalerts={7}\r\nalert_at={8}\r\nalert_temp={9}\r\nsnooze_until={10}\r\nview.search={11}\r\nview.show={12}\r\nview.sort={13}\r\n",
                 IntervalSec, Fahrenheit ? "F" : "C", FourthMetric.ToString().ToLowerInvariant(), OffsetFromRight, Download ? "on" : "off",
-                Compact ? "on" : "off", AllTaskbars ? "on" : "off", Alerts ? "on" : "off", Join(AlertAt), Join(AlertTempC), SnoozeUntil);
+                Compact ? "on" : "off", AllTaskbars ? "on" : "off", Alerts ? "on" : "off", Join(AlertAt), Join(AlertTempC), SnoozeUntil,
+                (ViewSearch ?? "").Replace("\r", " ").Replace("\n", " ").Trim(), ViewShow, ViewSort);
         }
 
         public void Save()
@@ -102,7 +142,8 @@ namespace HwWidget
                 Directory.CreateDirectory(Dir);
                 File.WriteAllText(FilePath, Text());
             }
-            catch { }
+            catch { return; }
+            if (Saved != null) Saved();
         }
 
         // A shortcut in the user's Startup folder (Install.cs); installs before v1.2 used the HKCU Run key.
@@ -110,6 +151,35 @@ namespace HwWidget
         {
             get { return Startup.Enabled; }
             set { Startup.Set(value, null); }
+        }
+    }
+
+    // The live reload of settings.ini (as in the CI widget): each round compares the file's write time with the
+    // last one, reads the file again on a change, and after a failed read keeps the last good settings and retries.
+    internal sealed class ConfigWatch
+    {
+        readonly string path;
+        DateTime stamp;
+
+        public ConfigWatch(string path) { this.path = path; stamp = Stamp(path); }
+
+        static DateTime Stamp(string p)
+        {
+            try { return File.Exists(p) ? File.GetLastWriteTimeUtc(p) : DateTime.MinValue; } catch { return DateTime.MinValue; }
+        }
+
+        // After the widget's own save: its own write is not a change to read back.
+        public void Saved() { stamp = Stamp(path); }
+
+        // The changed file's settings; null = unchanged, deleted, or unreadable now (then read again next round).
+        public Settings Check()
+        {
+            DateTime now = Stamp(path);
+            if (now == stamp || now == DateTime.MinValue) return null;
+            Settings s;
+            if (!Settings.TryRead(path, out s)) { stamp = DateTime.MaxValue; return null; }
+            stamp = now;
+            return s;
         }
     }
 }

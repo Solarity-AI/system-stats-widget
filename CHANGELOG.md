@@ -16,6 +16,10 @@ Windows widget:
 - A watchdog: the install adds the per-user scheduled task "HW Widget watchdog", which restarts a widget that stopped or hung every 5 minutes, but never after Exit or with Start with Windows off. Uninstalling removes it.
 - New "Show on every taskbar" (on by default): one more pill on each other monitor's taskbar, with the same card and menu.
 - New "Compact pill": values and bars without the labels, for a narrower pill.
+- A "Last 24 hours" chart in the hover card: CPU and temperature from 5-minute averages kept for 15 days in `history.csv` in the data folder, with the day's peak and the 15-day peak.
+- New "Show all programs": every program in a window you can search, filter (using the CPU, the GPU or reading data) and sort by any column.
+- `settings.ini` edited by hand now takes effect while the widget runs, within 1 refresh.
+- A project website in `site/` for GitHub Pages.
 - Releases: `tools\package.ps1` builds `hw-widget-windows.zip`, its `SHA256SUMS.txt` and the release notes for a tagged release.
 
 ## 1.2.5 (2026-11-25)

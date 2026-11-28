@@ -136,14 +136,23 @@ namespace HwWidget
         public void Pause() { primed = false; }
 
         // True when this call only primed the rate counters, so the caller should read again soon.
-        public bool Sample(HwSnapshot s)
+        // all: also every program for the "Show all programs" window (s.AllProcs).
+        public bool Sample(HwSnapshot s, bool all)
         {
             if (query == IntPtr.Zero) return false;
             try { Pdh.PdhCollectQueryData(query); } catch { return false; }
-            s.TopRam = TopList.Top(Pdh.ReadArray(cMem, Pdh.FMT_DOUBLE), TopList.Count, 1, 1);
-            if (!primed) { primed = true; return true; }
-            s.TopCpu = TopList.Top(Pdh.ReadArray(cCpu, Pdh.FMT_DOUBLE | Pdh.FMT_NOCAP100), TopList.Count, 0.5, cores);
-            s.TopRead = TopList.Top(Pdh.ReadArray(cRead, Pdh.FMT_DOUBLE), TopList.Count, 1024, 1);
+            Dictionary<string, double> mem = Pdh.ReadArray(cMem, Pdh.FMT_DOUBLE);
+            s.TopRam = TopList.Top(mem, TopList.Count, 1, 1);
+            if (!primed)
+            {
+                primed = true;
+                if (all) s.AllProcs = ProcView.Merge(null, mem, null, cores);
+                return true;
+            }
+            Dictionary<string, double> cpu = Pdh.ReadArray(cCpu, Pdh.FMT_DOUBLE | Pdh.FMT_NOCAP100), read = Pdh.ReadArray(cRead, Pdh.FMT_DOUBLE);
+            s.TopCpu = TopList.Top(cpu, TopList.Count, 0.5, cores);
+            s.TopRead = TopList.Top(read, TopList.Count, 1024, 1);
+            if (all) s.AllProcs = ProcView.Merge(cpu, mem, read, cores);
             return false;
         }
 
@@ -166,6 +175,27 @@ namespace HwWidget
                 }
                 g.Top = TopList.Top(byName, TopList.Count, 0.5, 1);
             }
+            if (s.AllProcs == null) return;
+            // Every program's GPU: its busiest adapter, as in Task Manager's GPU column.
+            Dictionary<string, ProcRow> rows = new Dictionary<string, ProcRow>(StringComparer.OrdinalIgnoreCase);
+            foreach (ProcRow r in s.AllProcs) rows[r.Name] = r;
+            foreach (Dictionary<int, double> byPid in byLuid.Values)
+            {
+                Dictionary<string, double> byName = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                foreach (KeyValuePair<int, double> kv in byPid)
+                {
+                    string n = NameOf(kv.Key);
+                    double prev;
+                    byName[n] = Math.Min(100, (byName.TryGetValue(n, out prev) ? prev : 0) + kv.Value);
+                }
+                foreach (KeyValuePair<string, double> kv in byName)
+                {
+                    ProcRow r;
+                    if (!rows.TryGetValue(kv.Key, out r)) continue;
+                    r.Gpu = double.IsNaN(r.Gpu) ? kv.Value : Math.Max(r.Gpu, kv.Value);
+                }
+            }
+            foreach (ProcRow r in s.AllProcs) if (double.IsNaN(r.Gpu)) r.Gpu = 0;
         }
 
         string NameOf(int pid)

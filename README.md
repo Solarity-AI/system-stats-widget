@@ -62,6 +62,11 @@ On Windows, the right-click menu also has:
 - **Snooze alerts**: for 1 hour or until tomorrow morning (08:00); the hover card says until when.
 - **Compact pill**: values and bars without the labels.
 - **Show on every taskbar** (on by default): one more pill on each other monitor's taskbar, with the same card and menu.
+- **Show all programs**: every program in a window you can search, filter (using the CPU, the GPU or reading data) and sort by clicking a column title; copies of a program count as 1 row.
+
+The Windows hover card also has a **Last 24 hours** chart of CPU and temperature, from 5-minute averages kept for 15 days in `history.csv` in the data folder (`%LOCALAPPDATA%\HWWidget`), with the day's peak and the 15-day peak.
+The settings are saved in `settings.ini` in the same folder; edit it by hand and the running widget picks up the change within 1 refresh.
+The project website is in `site/`.
 
 ## Install
 
@@ -154,7 +159,7 @@ Each command removes the widget, its startup entry and its settings. Run it from
 
 | Platform | Command | What it checks |
 | --- | --- | --- |
-| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 141 sensor, helper, install, layout, formatting, busiest-process, full-screen, contrast, accessibility, alert, snooze, watchdog and every-taskbar checks |
+| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 171 sensor, helper, install, layout, formatting, busiest-process, full-screen, contrast, accessibility, alert, snooze, watchdog, every-taskbar, history chart, program list and settings reload checks |
 | Windows | `windows\tests\scripts-test.ps1` | 52 build, install, uninstall and release-zip checks (folder names with brackets, spaces, parentheses, `&`, `^`, `%41`, `!` and non-ASCII letters; a fresh self-test report; the Startup shortcut; rollback of a build that fails its self-test or exits with any other code; the Task Scheduler install; the uninstaller's cleanup when the widget can't remove itself; the release zip and its checksum) |
 | Windows | `powershell -File tools\package.ps1` | Builds the release download in `dist\`: `hw-widget-windows.zip`, `SHA256SUMS.txt` and `release-notes.md`; fails when `AppInfo.Version`, the newest CHANGELOG version and the tag differ |
 | Windows | `windows\bin\HWWidget.exe --render <dir>` / `--probe <secs> <csv>` | PNG renders of every state / live sensor log |

@@ -55,6 +55,10 @@ namespace HwWidget
         bool toastBusy;   // a notification is being handed to Windows on another thread
         readonly List<BarPill> extras = new List<BarPill>();   // pills on the other taskbars
         BarPill cardFor;   // the other-taskbar pill the card belongs to; null = the main pill
+        readonly ConfigWatch watch = new ConfigWatch(Settings.FilePath);   // settings.ini edited by hand is read again
+        readonly TrendHistory trend = new TrendHistory(TrendHistory.DefaultPath);   // the card's "Last 24 hours" chart
+        ProcViewForm procView;   // "Show all programs"
+        volatile bool viewOpen;  // the sampler reads every program only while that window is open
 
         public WidgetForm()
         {
@@ -63,6 +67,8 @@ namespace HwWidget
             card.MouseUp += CardMouseUp;
             MouseDown += PillMouseDown; MouseMove += PillMouseMove; MouseUp += PillMouseUp;
             tick.Interval = 250; tick.Tick += OnTick;
+            cfg.Saved = watch.Saved;
+            trend.Load(Alerts.UnixSec(DateTime.UtcNow));
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -92,7 +98,8 @@ namespace HwWidget
                 wake.WaitOne(1000);
                 while (!stopping)
                 {
-                    smp.WantProcesses = cardOpen;
+                    smp.WantProcesses = cardOpen || viewOpen;
+                    smp.WantAllProcesses = viewOpen;
                     try { last = smp.Sample(); } catch { }
                     try { if (IsHandleCreated && !stopping) BeginInvoke(new Action(OnSample)); } catch { }
                     // Right after the card opens, the per-process rates need a 2nd reading: take it in 1 s.
@@ -118,8 +125,31 @@ namespace HwWidget
 
         void OnSample()
         {
+            ReloadIfChanged();
+            HwSnapshot s = last;
+            trend.Add(Alerts.UnixSec(DateTime.UtcNow), s.CpuPercent, TrendTemp(s));
+            if (ViewShown) procView.SetData(s.AllProcs);
             Redraw();
             CheckAlerts();
+        }
+
+        // The chart's temperature: the CPU's, else the GPU's (as the alerts do).
+        static double TrendTemp(HwSnapshot s) { return double.IsNaN(s.CpuTempC) ? s.GpuTempC : s.CpuTempC; }
+
+        bool ViewShown { get { return procView != null && !procView.IsDisposed && procView.Visible; } }
+
+        // settings.ini changed on disk (edited by hand, or copied in): use it at once. A file that can't be read
+        // keeps the settings in use and is read again next round. Never in the middle of a drag.
+        void ReloadIfChanged()
+        {
+            if (mouseDown || dragging) return;
+            Settings next = watch.Check();
+            if (next == null) return;
+            int interval = cfg.IntervalSec;
+            cfg.CopyFrom(next);
+            if (cfg.IntervalSec != interval) wake.Set();
+            if (ViewShown) procView.ApplySettings();
+            Housekeep();
         }
 
         // Shows the due alerts on another thread (Windows can take a moment); each result comes back to this thread.
@@ -254,6 +284,8 @@ namespace HwWidget
             HoverLogic();
             bool open = card.Shown2;
             if (open != cardOpen) { cardOpen = open; if (open) wake.Set(); }
+            bool vo = ViewShown;
+            if (vo != viewOpen) { viewOpen = vo; if (vo) wake.Set(); }
         }
 
         void Housekeep()
@@ -328,6 +360,7 @@ namespace HwWidget
         {
             IntPtr fg = Native.GetForegroundWindow();
             if (fg == IntPtr.Zero || fg == tray || fg == Handle || fg == card.Handle) return false;
+            if (procView != null && !procView.IsDisposed && fg == procView.Handle) return false;
             // Start, Search, Task View, Quick Settings and the like cover the monitor for a moment but are not apps.
             if (ZOrder.IsShellClass(Native.ClassOf(fg))) return false;
             Native.RECT r;
@@ -423,9 +456,11 @@ namespace HwWidget
             Native.RECT tb = at == null ? this.tb : at.BarRect, mon = at == null ? this.mon : at.Mon, work = at == null ? this.work : at.Work;
             float scale = at == null ? this.scale : at.Scale;
             // A screen reader hears the card's rows, not only its name; the pill keeps its own text.
+            TrendView tv = trend.View(Alerts.UnixSec(DateTime.UtcNow));
             string spoken = Painter.CardAccessibleText(last, cfg.Fahrenheit);
+            if (Painter.HasTrend(tv)) spoken += ", last 24 hours: " + Painter.TrendPeak(tv, cfg.Fahrenheit).Replace(" · ", ", ").ToLowerInvariant();
             if (spoken != card.AccessibleName) { card.AccessibleName = spoken; card.Text = "HW Widget details: " + spoken; }
-            using (Bitmap b = Painter.Card(last, cfg.Fahrenheit, Palette.For(dark), scale, pinned, SnoozeNote()))
+            using (Bitmap b = Painter.Card(last, cfg.Fahrenheit, Palette.For(dark), scale, pinned, SnoozeNote(), tv))
             {
                 int m = (int)Math.Round(Painter.CardMargin * scale), gap = (int)Math.Round(6 * scale);
                 int x = anchor.X + anchor.Width / 2 - b.Width / 2;
@@ -487,6 +522,18 @@ namespace HwWidget
         {
             if (e.Button == MouseButtons.Right) { ShowMenu(); return; }
             if (e.Button == MouseButtons.Left) { pinned = !pinned; ShowCard(); }
+        }
+
+        // Like the CI widget's "Show all jobs": a normal window with search, a filter and sorting.
+        void ShowAll()
+        {
+            if (procView == null || procView.IsDisposed) procView = new ProcViewForm(cfg, delegate { cfg.Save(); });
+            procView.SetData(last.AllProcs);
+            procView.Show();
+            if (procView.WindowState == FormWindowState.Minimized) procView.WindowState = FormWindowState.Normal;
+            procView.Activate();
+            card.HideQuiet(); pinned = false;
+            viewOpen = true; wake.Set();
         }
 
         // ------------------------------------------------ menu
@@ -582,6 +629,7 @@ namespace HwWidget
             menu.Items.Add(head);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Item("Refresh now", false, delegate { wake.Set(); }));
+            menu.Items.Add(Item("Show all programs", false, delegate { ShowAll(); }));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(SnoozeMenu());
             menu.Items.Add(AlertsMenu());
@@ -651,6 +699,7 @@ namespace HwWidget
             try { if (worker != null) worker.Join(2000); } catch { }
             card.HideQuiet(); HideQuiet();
             foreach (BarPill p in extras) p.HideQuiet();
+            if (procView != null && !procView.IsDisposed) procView.Close();
             Application.Exit();
         }
 
