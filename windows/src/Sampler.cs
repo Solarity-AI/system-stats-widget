@@ -40,6 +40,8 @@ namespace HwWidget
         public double NetUpBps = double.NaN;
         // Busiest processes, read only while the card is open; null = not read.
         public TopProc[] TopCpu, TopRam, TopRead;
+        // Every program, read only while the "Show all programs" window is open; null = not read.
+        public List<ProcRow> AllProcs;
     }
 
     // ------------------------------------------------------------------ PDH (performance counters)
@@ -244,6 +246,8 @@ namespace HwWidget
 
         // Set by the window while the hover card is open; the per-process counters are read only then.
         public volatile bool WantProcesses;
+        // Set while the "Show all programs" window is open: every program, not only the busiest 3.
+        public volatile bool WantAllProcesses;
         // True after a reading that only primed the per-process rates: read again in about 1 s.
         public bool QuickResample { get; private set; }
 
@@ -326,7 +330,7 @@ namespace HwWidget
                 try
                 {
                     if (procs == null) procs = new ProcSampler();
-                    QuickResample = procs.Sample(s);
+                    QuickResample = procs.Sample(s, WantAllProcesses);
                     if (gpuRaw != null) procs.SampleGpu(s, gpuRaw);
                 }
                 catch { }

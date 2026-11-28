@@ -18,7 +18,7 @@ using Microsoft.Win32;
 namespace HwWidget
 {
     // ------------------------------------------------------------------ test modes (no console: each writes a file)
-    internal static class TestModes
+    internal static partial class TestModes
     {
         static HwSnapshot Fake(string kind)
         {
@@ -94,6 +94,7 @@ namespace HwWidget
                     }
                 }
             }
+            n += RenderWaveThree(dir);
             File.WriteAllText(Path.Combine(dir, "render.txt"), n + " images\r\n");
             return 0;
         }
@@ -658,6 +659,7 @@ namespace HwWidget
             finally { try { Directory.Delete(readingBox, true); } catch { } }
 
             WaveTwoChecks(check);
+            WaveThreeChecks(check);
 
             lines.Add(string.Format("{0} passed, {1} failed", pass, fail));
             File.WriteAllLines(outFile, lines.ToArray());

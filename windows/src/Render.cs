@@ -521,19 +521,91 @@ namespace HwWidget
             return rows;
         }
 
-        public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned) { return Card(s, fahrenheit, p, scale, pinned, null); }
+        public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned) { return Card(s, fahrenheit, p, scale, pinned, null, null); }
+        public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned, string note) { return Card(s, fahrenheit, p, scale, pinned, note, null); }
 
-        public const float NoteH = 18;
+        public const float NoteH = 18, TrendH = 92;
+        internal static readonly Color TrendTemp = Palette.Hex("#FB923C");
+
+        // The chart shows once 2 or more 5-minute averages exist.
+        public static bool HasTrend(TrendView t) { return t != null && t.Points.Count >= 2; }
+
+        // "Peak 87% CPU · 74°C" over the last 24 hours, and "15-day peak 98% CPU · 88°C" once more than 1 day is kept.
+        internal static string TrendPeak(TrendView t, bool f) { return "Peak " + Fmt.Pct(t.PeakCpu) + " CPU · " + Fmt.TempLong(t.PeakTemp, f); }
+        internal static string TrendLongPeak(TrendView t, bool f)
+        {
+            if (t.Days < 2) return "";
+            return t.Days.ToString(CultureInfo.InvariantCulture) + "-day peak " + Fmt.Pct(t.LongPeakCpu) + " CPU · " + Fmt.TempLong(t.LongPeakTemp, f);
+        }
+
+        // The card's "Last 24 hours" section: CPU % and temperature °C on 1 shared 0-100 scale, like the usage
+        // widgets' week chart (title and legend above, a framed chart, labels below).
+        static void DrawTrend(Graphics g, float x, float y, float w, TrendView t, bool f, Palette p, Font tf, Font ff)
+        {
+            Text(g, "Last 24 hours", tf, p.Text, new RectangleF(x, y + 6, 150, 18), StringAlignment.Near);
+            StringFormat gt = StringFormat.GenericTypographic;
+            float lx = x + w;
+            string[] words = { "temperature", "CPU" };
+            Color[] colors = { TrendTemp, CpuA };
+            for (int i = 0; i < 2; i++)
+            {
+                float ww = g.MeasureString(words[i], ff, PointF.Empty, gt).Width;
+                lx -= ww;
+                Text(g, words[i], ff, p.SubText, new RectangleF(lx, y + 7, ww + 2, 16), StringAlignment.Near);
+                float sw = 14; lx -= sw + 4;
+                using (Pen lp = new Pen(colors[i], 2f)) g.DrawLine(lp, lx, y + 15.5f, lx + sw, y + 15.5f);
+                lx -= 10;
+            }
+            RectangleF fr = new RectangleF(x, y + 28, w, 44);
+            using (GraphicsPath fp = Round(fr, 6))
+            {
+                using (SolidBrush fb = new SolidBrush(p.Dark ? Color.FromArgb(14, 255, 255, 255) : Color.FromArgb(12, 30, 41, 59))) g.FillPath(fb, fp);
+                using (Pen fe = new Pen(p.Sep, 1f)) g.DrawPath(fe, fp);
+            }
+            using (Pen mid = new Pen(Alpha(p.Sep, p.Sep.A / 2), 1f))
+            {
+                mid.DashStyle = DashStyle.Dash;
+                g.DrawLine(mid, fr.X + 4, fr.Y + fr.Height / 2, fr.Right - 4, fr.Y + fr.Height / 2);
+            }
+            RectangleF plot = new RectangleF(fr.X + 3, fr.Y + 4, fr.Width - 6, fr.Height - 8);
+            double span = Math.Max(1, t.ToMin - t.FromMin);
+            g.SetClip(fr);
+            for (int k = 0; k < 2; k++)
+            {
+                bool temp = k == 0;   // the temperature first, so the CPU line is drawn on top
+                using (Pen lp = new Pen(temp ? TrendTemp : CpuA, temp ? 1.6f : 1.8f))
+                {
+                    lp.LineJoin = LineJoin.Round;
+                    foreach (List<TrendPoint> run in TrendHistory.Runs(t.Points, temp))
+                    {
+                        PointF[] pts = new PointF[run.Count];
+                        for (int i = 0; i < run.Count; i++)
+                        {
+                            double v = Math.Max(0, Math.Min(100, temp ? run[i].Temp : run[i].Cpu));
+                            float px = plot.X + (float)((run[i].Min + TrendHistory.BucketMin / 2.0 - t.FromMin) / span) * plot.Width;
+                            pts[i] = new PointF(Math.Max(plot.X, Math.Min(plot.Right, px)), plot.Bottom - (float)(v / 100) * plot.Height);
+                        }
+                        if (pts.Length == 1) using (SolidBrush db = new SolidBrush(lp.Color)) g.FillEllipse(db, pts[0].X - 1.5f, pts[0].Y - 1.5f, 3, 3);
+                        else g.DrawLines(lp, pts);
+                    }
+                }
+            }
+            g.ResetClip();
+            Text(g, TrendPeak(t, f), ff, p.SubText, new RectangleF(x, y + 74, w * 0.55f, 15), StringAlignment.Near);
+            Text(g, TrendLongPeak(t, f), ff, p.SubText, new RectangleF(x + w * 0.45f, y + 74, w * 0.55f, 15), StringAlignment.Far);
+        }
 
         // note: a line above the footer, e.g. "Alerts snoozed until tomorrow 08:00"; null = none.
-        public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned, string note)
+        // trend: the "Last 24 hours" chart above the note; null or under 2 points = none.
+        public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned, string note, TrendView trend)
         {
             List<Row> rows = CardRows(s, fahrenheit, p);
             const float HeadH = 40, FootH = 28, M = CardMargin;
             float rowsH = 0;
             foreach (Row r0 in rows) rowsH += RowHeight(r0);
             float noteH = string.IsNullOrEmpty(note) ? 0 : NoteH;
-            float W = CardW + M * 2, H = HeadH + rowsH + noteH + FootH + M * 2;
+            float trendH = HasTrend(trend) ? TrendH : 0;
+            float W = CardW + M * 2, H = HeadH + rowsH + trendH + noteH + FootH + M * 2;
             Bitmap bmp = new Bitmap((int)Math.Ceiling(W * scale), (int)Math.Ceiling(H * scale), PixelFormat.Format32bppArgb);
             using (Graphics g = Prep(bmp, scale))
             {
@@ -584,6 +656,11 @@ namespace HwWidget
                             ty += TopLineH;
                         }
                         y += RowHeight(r);
+                    }
+                    if (trendH > 0)
+                    {
+                        DrawTrend(g, x, y, w, trend, fahrenheit, p, tf, ff);
+                        y += trendH;
                     }
                     if (noteH > 0)
                     {
