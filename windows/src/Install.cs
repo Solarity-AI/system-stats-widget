@@ -35,6 +35,50 @@ namespace HwWidget
         }
     }
 
+    internal static class AppInfo
+    {
+        public const string Version = "1.2.5";
+        public const string HomeUrl = "https://github.com/Solarity-AI/system-stats-widget";
+    }
+
+    // Finds "Uninstall HW Widget (Windows).cmd" for the menu's Uninstall item: in the folder the installer was run from
+    // (it saves that folder in the settings folder), or 2 folders above a widget that runs from windows\bin.
+    internal static class Uninstaller
+    {
+        public const string CmdName = "Uninstall HW Widget (Windows).cmd";
+        public const string SourceFile = "install-source.txt";
+
+        public static string Find() { return Find(Settings.Dir, Path.GetDirectoryName(SelfInstall.ExePath)); }
+
+        // The folders are parameters so the self-test can use scratch ones.
+        internal static string Find(string settingsDir, string exeDir)
+        {
+            try
+            {
+                string src = Path.Combine(settingsDir, SourceFile);
+                if (File.Exists(src))
+                {
+                    string dir = File.ReadAllText(src).Trim();
+                    if (dir.Length > 0 && File.Exists(Path.Combine(dir, CmdName))) return Path.Combine(dir, CmdName);
+                }
+                DirectoryInfo up = new DirectoryInfo(exeDir);
+                if (up.Parent != null && up.Parent.Parent != null && File.Exists(Path.Combine(up.Parent.Parent.FullName, CmdName))) return Path.Combine(up.Parent.Parent.FullName, CmdName);
+            }
+            catch { }
+            return null;
+        }
+
+        // cmd.exe /c start: the uninstaller gets its own window and outlives this widget, which it kills.
+        internal static ProcessStartInfo StartInfo(string cmd)
+        {
+            ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", "/c start \"\" \"" + cmd + "\"");
+            psi.WorkingDirectory = Path.GetDirectoryName(cmd);
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            return psi;
+        }
+    }
+
     internal static class Startup
     {
         public const string LinkName = "HW Widget.lnk";

@@ -1,0 +1,65 @@
+# Changelog
+
+## Unreleased
+
+Windows right-click menu:
+
+- New "Refresh now": reads the sensors again at once instead of waiting for the next refresh.
+- New "Open data folder": opens the folder with the saved settings.
+- New "Uninstall...": asks first, then runs `Uninstall HW Widget (Windows).cmd` from the folder you installed from; it is greyed out when that file can't be found.
+- New "About (version 1.2.5)": opens the project page.
+
+## 1.2.5 (2026-11-25)
+
+- The Windows pill now sits in the shared top widget strip with the Claude, Codex and Machines widgets (#398).
+- Agent-ready repo basics, license and Dependabot settings (#400, #402).
+
+## 1.2.4 (2026-11-22)
+
+- 26 bugs fixed from the 2026-11-21 deep QA bug hunt (#317, PR #396).
+- 12 bugs fixed from the 2026-11-21 QA bug hunt (#212, PR #213).
+- 10 improvements from the 2026-11-21 top10-mix pass (#210, PR #211).
+
+## 1.2.3 (2026-11-21)
+
+- The widget opens the HKCU Run key for writing only when the pre-v1.2 value exists (#198).
+- README: Bitdefender Advanced Threat Defense exceptions must name the exe file, not a folder.
+- macOS: the pill trims itself instead of vanishing when the menu bar is full (#195).
+
+## 1.2.2 (2026-11-21)
+
+- The Windows installer builds into `%LOCALAPPDATA%\Programs\HW Widget`. If Windows or an antivirus refuses it, it builds into `windows\bin` in the repository folder instead (#194).
+- A failed build leaves the running widget alone, and an install started from a Store-app terminal runs through a one-time Task Scheduler task (#192).
+
+## 1.2.1 (2026-11-21)
+
+- Windows: the installer retries the build once when the exe is locked, explains an "Access is denied" error (an antivirus blocking the file) and reports the real exit code (#190, #191).
+
+## 1.2.0 (2026-11-21)
+
+Windows installer without PowerShell (#188, #189).
+
+- `Install HW Widget (Windows).cmd` compiles the widget with the in-box C# compiler; the widget then self-tests, adds a shortcut to your Startup folder and starts. No PowerShell, no registry Run key, no admin rights.
+- The CPU temperature helper installs only when you ask for it (`--cpu-temp` or the menu).
+- New `Uninstall HW Widget (Windows).cmd`.
+- An already installed helper keeps its old version; remove it and enable it again from the menu to update it.
+
+## 1.1.0 (2026-11-21)
+
+- New DOWN cell on Windows, GNOME and macOS (#187): the live download rate of your physical network adapters, e.g. `178K`, `4.2M`, `46M`, with a log-scale bar up to 1 Gbit/s.
+- It is read from the adapters' byte counters, not a speed test: the widget still makes no network calls.
+- Screen readers announce the full rate, e.g. "DOWN 1.2 MB/s".
+- On by default; turn it off with "Show download speed" in the menu.
+
+## 1.0.0 (2026-11-20)
+
+First release: a small, colorful hardware pill for the Windows taskbar, the GNOME top bar and the macOS menu bar, with 16 bugs fixed after a full QA pass (#167).
+
+- Temperature, CPU, memory and GPU in the pill; GPU temperature and memory, disk activity and network speed in the details card.
+- AMD Ryzen on Linux shows the die temperature (Tdie) instead of Tctl.
+- Linux network speed counts physical adapters only (no double counting of bridges, bonds or containers).
+- Linux NVIDIA GPU comes back after `nvidia-smi` exits, without waking a sleeping laptop GPU.
+- The Linux installer refuses a GNOME version it doesn't support, and reports a needed log-out correctly.
+- Windows: the pill stays visible over a maximized window with an auto-hide taskbar; builds from folders with `[` or `]` in the name.
+- macOS: no false spikes after counter wraps or restarts, partial settings files keep their values, signing errors are reported.
+- Every platform: the pill's number and colour always agree.

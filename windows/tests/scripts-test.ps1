@@ -282,6 +282,10 @@ try {
         -not (Test-Path -LiteralPath (Join-Path $v.LOCALAPPDATA 'Programs\HW Widget\HWWidget.old.exe')) -and
         -not (Test-Path -LiteralPath $oldDirExe) -and (Test-Path -LiteralPath $exe) -and -not (Test-Old $exe)
     CheckRun 'TC-310 installer: exit code 8 shows both warnings and keeps the new version' $ok $out $v
+    # TC-313: the install saves its own folder, so the widget's Uninstall menu item finds the uninstaller.
+    $srcFile = Join-Path $v.LOCALAPPDATA 'HWWidget\install-source.txt'
+    $saved = if (Test-Path -LiteralPath $srcFile) { (Get-Content -LiteralPath $srcFile -Raw).Trim() } else { '' }
+    CheckRun 'TC-313 installer: the install saves its folder for the menu Uninstall item' (($saved -ne '') -and ($saved.TrimEnd([char]92) -eq (Split-Path -Parent $copy).TrimEnd([char]92))) "saved=[$saved] copy=[$copy]" $v
     # TC-312 (QA-26): with --cpu-temp the install just put the new helper in place, so no "keeps its old version" note.
     foreach ($arg in '--cpu-temp', '--CPU-TEMP', '') {
         $v = New-Scenario "note$($arg.Length)$($arg -ceq '--CPU-TEMP')"
