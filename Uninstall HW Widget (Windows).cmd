@@ -26,6 +26,7 @@ if not "%RC%"=="0" goto manual
 goto files
 :manual
 set "RC=0"
+schtasks /Delete /TN "HW Widget watchdog" /F >nul 2>&1
 reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v HWWidget /f >nul 2>&1
 del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\HW Widget.lnk" >nul 2>&1
 if exist "%ProgramFiles%\HWWidget\HWWidgetSensor.exe" set "RC=5"

@@ -9,6 +9,15 @@ Windows right-click menu:
 - New "Uninstall...": asks first, then runs `Uninstall HW Widget (Windows).cmd` from the folder you installed from; it is greyed out when that file can't be found.
 - New "About (version 1.2.5)": opens the project page.
 
+Windows widget:
+
+- Alerts: a Windows notification when CPU or memory stays at or above 90 % (75 % and 95 % also selectable), or the temperature at or above 90 °C (80 °C and 95 °C also selectable), for over 1 minute; set them in the new "Alerts" menu, with "Send a test alert".
+- Snooze alerts for 1 hour or until tomorrow morning; the hover card says until when.
+- A watchdog: the install adds the per-user scheduled task "HW Widget watchdog", which restarts a widget that stopped or hung every 5 minutes, but never after Exit or with Start with Windows off. Uninstalling removes it.
+- New "Show on every taskbar" (on by default): one more pill on each other monitor's taskbar, with the same card and menu.
+- New "Compact pill": values and bars without the labels, for a narrower pill.
+- Releases: `tools\package.ps1` builds `hw-widget-windows.zip`, its `SHA256SUMS.txt` and the release notes for a tagged release.
+
 ## 1.2.5 (2026-11-25)
 
 - The Windows pill now sits in the shared top widget strip with the Claude, Codex and Machines widgets (#398).

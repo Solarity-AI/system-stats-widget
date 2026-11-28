@@ -17,6 +17,19 @@ using Microsoft.Win32;
 
 namespace HwWidget
 {
+    // ------------------------------------------------------------------ a pill on another taskbar
+    // "Show on every taskbar": one more pill on each other monitor's taskbar. It shows the same values, opens the
+    // same card and menu, and has no saved position of its own (only the main pill can be dragged).
+    internal sealed class BarPill : LayeredForm
+    {
+        public IntPtr Bar;
+        public float Scale = 1f;
+        public Native.RECT BarRect, Mon, Work;
+        public Point Pos;
+        public bool Hidden = true, Hover;
+        public string DrawnKey;
+    }
+
     // ------------------------------------------------------------------ the widget
     internal sealed class WidgetForm : LayeredForm
     {
@@ -38,6 +51,10 @@ namespace HwWidget
         uint myPid = (uint)Process.GetCurrentProcess().Id;
         Native.WinEventProc onForeground;   // kept in a field so the GC never frees the callback
         IntPtr fgHook;
+        readonly AlertTracker alerts = new AlertTracker();
+        bool toastBusy;   // a notification is being handed to Windows on another thread
+        readonly List<BarPill> extras = new List<BarPill>();   // pills on the other taskbars
+        BarPill cardFor;   // the other-taskbar pill the card belongs to; null = the main pill
 
         public WidgetForm()
         {
@@ -77,7 +94,7 @@ namespace HwWidget
                 {
                     smp.WantProcesses = cardOpen;
                     try { last = smp.Sample(); } catch { }
-                    try { if (IsHandleCreated && !stopping) BeginInvoke(new Action(Redraw)); } catch { }
+                    try { if (IsHandleCreated && !stopping) BeginInvoke(new Action(OnSample)); } catch { }
                     // Right after the card opens, the per-process rates need a 2nd reading: take it in 1 s.
                     wake.WaitOne(smp.QuickResample ? 1000 : cfg.IntervalSec * 1000);
                 }
@@ -99,6 +116,42 @@ namespace HwWidget
 
         Cell[] CurrentCells() { return Painter.Cells(last, cfg.Fahrenheit, cfg.FourthMetric, cfg.Download, Palette.For(dark)); }
 
+        void OnSample()
+        {
+            Redraw();
+            CheckAlerts();
+        }
+
+        // Shows the due alerts on another thread (Windows can take a moment); each result comes back to this thread.
+        void CheckAlerts()
+        {
+            if (stopping || toastBusy) return;
+            HwSnapshot s = last;
+            double t = s.CpuTempC; string label = "CPU temperature";
+            if (double.IsNaN(t) && !double.IsNaN(s.GpuTempC)) { t = s.GpuTempC; label = "GPU temperature"; }
+            long now = Alerts.UnixSec(DateTime.UtcNow) * 1000;
+            List<Alert> due = alerts.Due(s.CpuPercent, s.RamPercent, t, label, cfg, now);
+            if (due.Count == 0) return;
+            toastBusy = true;
+            Thread th = new Thread(delegate()
+            {
+                foreach (Alert a in due)
+                {
+                    bool ok = Toast.Show(a.Title, a.Text);
+                    Alert done = a;
+                    try { BeginInvoke((MethodInvoker)delegate { if (ok) alerts.Shown(done, now); else alerts.Failed(done, now); }); } catch { }
+                }
+                try { BeginInvoke((MethodInvoker)delegate { toastBusy = false; }); } catch { }
+            });
+            th.IsBackground = true; th.Start();
+        }
+
+        string SnoozeNote()
+        {
+            if (!cfg.Alerts || !Alerts.Snoozed(cfg, Alerts.UnixSec(DateTime.UtcNow))) return null;
+            return "Alerts snoozed until " + Alerts.FormatSnoozeEnd(cfg.SnoozeUntil, DateTime.Now);
+        }
+
         void Redraw()
         {
             if (stopping) return;
@@ -108,21 +161,95 @@ namespace HwWidget
             if (!hiddenForShell)
             {
                 // A pill that would look the same in the same place is not drawn again.
-                string key = Painter.PillKey(cells, Palette.For(dark), scale, hover || dragging);
+                string key = Painter.PillKey(cells, Palette.For(dark), scale, hover || dragging, cfg.Compact);
                 if (key != drawnKey || Placed.X != pos.X || Placed.Y != pos.Y)
                 {
-                    using (Bitmap b = Painter.Pill(cells, Palette.For(dark), scale, hover || dragging)) Present(b, pos.X, pos.Y);
+                    using (Bitmap b = Painter.Pill(cells, Palette.For(dark), scale, hover || dragging, cfg.Compact)) Present(b, pos.X, pos.Y);
                     drawnKey = key;
                 }
                 if (!Native.IsWindowVisible(Handle)) ShowQuiet();
             }
+            foreach (BarPill p in extras) DrawExtra(p, cells);
             if (card.Shown2) ShowCard();
+        }
+
+        void DrawExtra(BarPill p, Cell[] cells)
+        {
+            if (stopping || p.Hidden) return;
+            string key = Painter.PillKey(cells, Palette.For(dark), p.Scale, p.Hover, cfg.Compact);
+            if (key != p.DrawnKey || p.Placed.X != p.Pos.X || p.Placed.Y != p.Pos.Y)
+            {
+                using (Bitmap b = Painter.Pill(cells, Palette.For(dark), p.Scale, p.Hover, cfg.Compact)) p.Present(b, p.Pos.X, p.Pos.Y);
+                p.DrawnKey = key;
+            }
+            if (!Native.IsWindowVisible(p.Handle)) p.ShowQuiet();
+        }
+
+        // The other taskbars ("Shell_SecondaryTrayWnd", 1 per extra monitor) that are on screen now.
+        static List<IntPtr> SecondaryBars()
+        {
+            List<IntPtr> bars = new List<IntPtr>();
+            IntPtr h = IntPtr.Zero;
+            for (int i = 0; i < 16; i++)
+            {
+                h = Native.FindWindowExW(IntPtr.Zero, h, "Shell_SecondaryTrayWnd", null);
+                if (h == IntPtr.Zero) break;
+                if (Native.IsWindowVisible(h)) bars.Add(h);
+            }
+            return bars;
+        }
+
+        // One pill per other taskbar while "Show on every taskbar" is on; a pill whose taskbar went away goes with it.
+        void SyncExtras()
+        {
+            List<IntPtr> have = new List<IntPtr>();
+            foreach (BarPill p in extras) have.Add(p.Bar);
+            List<IntPtr> add, remove;
+            ZOrder.SyncBars(have, cfg.AllTaskbars ? SecondaryBars() : new List<IntPtr>(), out add, out remove);
+            foreach (IntPtr b in remove)
+            {
+                BarPill p = extras.Find(delegate(BarPill x) { return x.Bar == b; });
+                if (cardFor == p) { card.HideQuiet(); pinned = false; cardFor = null; }
+                p.HideQuiet(); extras.Remove(p); p.Dispose();
+            }
+            foreach (IntPtr b in add)
+            {
+                BarPill p = new BarPill();
+                p.Bar = b; p.Text = "HW Widget (other taskbar)";
+                p.MouseUp += ExtraMouseUp;
+                p.CreateControl();
+                IntPtr force = p.Handle;
+                extras.Add(p);
+            }
+        }
+
+        void PlaceExtra(BarPill p)
+        {
+            Native.RECT br;
+            bool hide = !Native.GetWindowRect(p.Bar, out br) || br.Width <= 0 || br.Height <= 0;
+            if (!hide)
+            {
+                Native.MONITORINFO mi = Native.Monitor(p.Bar); p.Mon = mi.rcMonitor; p.Work = mi.rcWork; p.BarRect = br;
+                uint dpi = 0; try { dpi = Native.GetDpiForWindow(p.Bar); } catch { }
+                p.Scale = dpi > 0 ? dpi / 96f : 1f;
+                hide = AutoHidden(br, p.Mon) || ForegroundIsFullscreen(p.Bar, p.Mon);
+            }
+            if (hide)
+            {
+                if (!p.Hidden) { p.Hidden = true; p.HideQuiet(); p.DrawnKey = null; if (cardFor == p) { card.HideQuiet(); pinned = false; cardFor = null; } }
+                return;
+            }
+            p.Hidden = false;
+            Cell[] cells = CurrentCells();
+            p.Pos = ZOrder.OtherBarPoint(br, p.Work, Painter.PillSize(cells.Length, p.Scale, cfg.Compact), p.Scale, Obstacles(p.Bar, br, p.Scale));
+            DrawExtra(p, cells);
         }
 
         // ------------------------------------------------ placement
         void OnTick(object sender, EventArgs e)
         {
             ticks++;
+            if (ticks % Watchdog.BeatTicks == 1) Watchdog.Beat();   // the watchdog's sign that the UI thread still runs
             if (ticks % 4 == 0) Housekeep(); else KeepAboveTaskbar();
             HoverLogic();
             bool open = card.Shown2;
@@ -148,21 +275,23 @@ namespace HwWidget
                 if (inStrip) s = tb.Height / (float)SolarityWidgets.Strip.HeightDip;
                 else { uint dpi = 0; try { dpi = Native.GetDpiForWindow(tray); } catch { } s = dpi > 0 ? dpi / 96f : 1f; }
                 if (Math.Abs(s - scale) > 0.01f) { scale = s; }
-                hide = (!inStrip && TaskbarAutoHidden()) || ForegroundIsFullscreen(tray);
+                hide = (!inStrip && AutoHidden(tb, mon)) || ForegroundIsFullscreen(tray, mon);
                 if (!hide && !mouseDown)
                 {
-                    Size sz = Painter.PillSize(CurrentCells().Length, scale);
+                    Size sz = Painter.PillSize(CurrentCells().Length, scale, cfg.Compact);
                     pos = Target(tray, sz);
                 }
             }
             if (hide != hiddenForShell)
             {
                 hiddenForShell = hide;
-                if (hide) { HideQuiet(); card.HideQuiet(); pinned = false; drawnKey = null; }
+                if (hide) { HideQuiet(); drawnKey = null; if (cardFor == null) { card.HideQuiet(); pinned = false; } }
             }
+            SyncExtras();
+            foreach (BarPill p in extras) PlaceExtra(p);
             if (!hide)
             {
-                Size sz = Painter.PillSize(CurrentCells().Length, scale);
+                Size sz = Painter.PillSize(CurrentCells().Length, scale, cfg.Compact);
                 if (!Native.IsWindowVisible(Handle) || Placed.X != pos.X || Placed.Y != pos.Y || Placed.Width != sz.Width || Placed.Height != sz.Height) Redraw();
                 else Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
             }
@@ -172,22 +301,30 @@ namespace HwWidget
         // Only the taskbar counts: menus, flyouts and tooltips that open over the pill must stay on top.
         void KeepAboveTaskbar()
         {
-            if (stopping || hiddenForShell || !Shown2) return;
-            Native.RECT me;
-            if (!Native.GetWindowRect(Handle, out me)) return;
-            if (ZOrder.ShellCovers(ZOrder.Above(Handle), me))
-                Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            if (stopping) return;
+            if (!hiddenForShell && Shown2) KeepAbove(Handle);
+            foreach (BarPill p in extras) if (!p.Hidden && p.Shown2) KeepAbove(p.Handle);
         }
 
-        bool TaskbarAutoHidden()
+        static void KeepAbove(IntPtr pill)
+        {
+            Native.RECT me;
+            if (!Native.GetWindowRect(pill, out me)) return;
+            if (ZOrder.ShellCovers(ZOrder.Above(pill), me))
+                Native.SetWindowPos(pill, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+        }
+
+        // Auto-hide is 1 setting for every taskbar; a bar counts as hidden while it has slid off its monitor.
+        static bool AutoHidden(Native.RECT bar, Native.RECT m)
         {
             Native.APPBARDATA ab = new Native.APPBARDATA(); ab.cbSize = Marshal.SizeOf(typeof(Native.APPBARDATA));
             long state = Native.SHAppBarMessage(4, ref ab).ToInt64();
             if ((state & 1) == 0) return false;
-            return tb.Top < mon.Top - 1 || tb.Bottom > mon.Bottom + 1 || tb.Left < mon.Left - 1 || tb.Right > mon.Right + 1;
+            return bar.Top < m.Top - 1 || bar.Bottom > m.Bottom + 1 || bar.Left < m.Left - 1 || bar.Right > m.Right + 1;
         }
 
-        bool ForegroundIsFullscreen(IntPtr tray)
+        // A full-screen app in front on the monitor m (the main pill's or another taskbar's).
+        bool ForegroundIsFullscreen(IntPtr tray, Native.RECT mon)
         {
             IntPtr fg = Native.GetForegroundWindow();
             if (fg == IntPtr.Zero || fg == tray || fg == Handle || fg == card.Handle) return false;
@@ -221,10 +358,11 @@ namespace HwWidget
                 trayLeft = notify != IntPtr.Zero && Native.GetWindowRect(notify, out nr) && nr.Left > tb.Left ? nr.Left : tb.Right - (int)(300 * scale);
             }
             // Step left past other pills (the Claude/Codex usage widgets and the like).
-            return ZOrder.PillPoint(tb, trayLeft, sz, scale, cfg.OffsetFromRight, Obstacles(tray));
+            return ZOrder.PillPoint(tb, trayLeft, sz, scale, cfg.OffsetFromRight, Obstacles(tray, tb, scale));
         }
 
-        List<Native.RECT> Obstacles(IntPtr tray)
+        // Other widgets' small topmost windows on the bar (tb here), so the pill steps left past them.
+        List<Native.RECT> Obstacles(IntPtr tray, Native.RECT tb, float scale)
         {
             List<Native.RECT> list = new List<Native.RECT>();
             uint explorerPid; Native.GetWindowThreadProcessId(tray, out explorerPid);
@@ -250,15 +388,24 @@ namespace HwWidget
         // ------------------------------------------------ hover card, pinning, dragging
         void HoverLogic()
         {
-            if (hiddenForShell || mouseDown) return;
+            if (mouseDown) return;
             Point c = Cursor.Position;
-            bool inPill = Shown2 && Placed.Contains(c);
+            bool inPill = !hiddenForShell && Shown2 && Placed.Contains(c);
+            BarPill over = null;
+            foreach (BarPill p in extras)
+            {
+                bool h = !p.Hidden && p.Shown2 && p.Placed.Contains(c);
+                if (h) over = p;
+                if (h != p.Hover) { p.Hover = h; DrawExtra(p, CurrentCells()); }
+            }
             bool inCard = card.Shown2 && card.Placed.Contains(c);
             if (inPill != hover) { hover = inPill; Redraw(); }
-            if (inPill || inCard)
+            if (inPill || over != null || inCard)
             {
                 leaveTicks = 0;
-                if (inPill && ++hoverTicks >= 2 && !card.Shown2) ShowCard();
+                // The card opens at the pill under the cursor; an unpinned card follows the cursor to another pill.
+                BarPill at = inPill ? null : over;
+                if ((inPill || over != null) && ++hoverTicks >= 2 && (!card.Shown2 || (!pinned && !inCard && cardFor != at))) { cardFor = at; ShowCard(); }
             }
             else
             {
@@ -269,16 +416,21 @@ namespace HwWidget
 
         void ShowCard()
         {
-            if (hiddenForShell) return;
+            BarPill at = cardFor;
+            if (at != null && (at.Hidden || !extras.Contains(at))) { cardFor = at = null; }
+            if (at == null && hiddenForShell) return;
+            Rectangle anchor = at == null ? Placed : at.Placed;
+            Native.RECT tb = at == null ? this.tb : at.BarRect, mon = at == null ? this.mon : at.Mon, work = at == null ? this.work : at.Work;
+            float scale = at == null ? this.scale : at.Scale;
             // A screen reader hears the card's rows, not only its name; the pill keeps its own text.
             string spoken = Painter.CardAccessibleText(last, cfg.Fahrenheit);
             if (spoken != card.AccessibleName) { card.AccessibleName = spoken; card.Text = "HW Widget details: " + spoken; }
-            using (Bitmap b = Painter.Card(last, cfg.Fahrenheit, Palette.For(dark), scale, pinned))
+            using (Bitmap b = Painter.Card(last, cfg.Fahrenheit, Palette.For(dark), scale, pinned, SnoozeNote()))
             {
                 int m = (int)Math.Round(Painter.CardMargin * scale), gap = (int)Math.Round(6 * scale);
-                int x = Placed.X + Placed.Width / 2 - b.Width / 2;
+                int x = anchor.X + anchor.Width / 2 - b.Width / 2;
                 x = Math.Max(work.Left - m + gap, Math.Min(work.Right - b.Width + m - gap, x));
-                int y = tb.Height > tb.Width ? Placed.Y - b.Height + m - gap : ZOrder.CardY(tb, mon, b.Height, m, gap);
+                int y = tb.Height > tb.Width ? anchor.Y - b.Height + m - gap : ZOrder.CardY(tb, mon, b.Height, m, gap);
                 card.Present(b, x, y);
             }
             if (!card.Shown2) card.ShowQuiet();
@@ -317,7 +469,17 @@ namespace HwWidget
                 Redraw();
                 return;
             }
-            pinned = !pinned;
+            if (cardFor != null) { cardFor = null; pinned = true; } else pinned = !pinned;
+            if (pinned) ShowCard(); else card.HideQuiet();
+        }
+
+        // A click on another taskbar's pill pins the card there; right-click opens the same menu. It never drags.
+        void ExtraMouseUp(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right) { ShowMenu(); return; }
+            if (e.Button != MouseButtons.Left) return;
+            BarPill p = (BarPill)sender;
+            if (cardFor != p) { cardFor = p; pinned = true; } else pinned = !pinned;
             if (pinned) ShowCard(); else card.HideQuiet();
         }
 
@@ -348,6 +510,67 @@ namespace HwWidget
         void SetUnit(bool f) { cfg.Fahrenheit = f; cfg.Save(); Redraw(); }
         void SetFourth(Fourth f) { cfg.FourthMetric = f; cfg.Save(); Housekeep(); Redraw(); }
         void SetDownload(bool on) { cfg.Download = on; cfg.Save(); Housekeep(); Redraw(); }
+        void SetCompact(bool on) { cfg.Compact = on; cfg.Save(); Housekeep(); Redraw(); }
+        void SetAllTaskbars(bool on) { cfg.AllTaskbars = on; cfg.Save(); Housekeep(); }
+        void SetAlerts(bool on) { cfg.Alerts = on; cfg.Save(); if (card.Shown2) ShowCard(); }
+        void SetSnooze(string choice)
+        {
+            cfg.SnoozeUntil = Alerts.SnoozeUntil(choice, DateTime.Now);
+            cfg.Save();
+            if (card.Shown2) ShowCard();
+        }
+
+        // Like the Claude and Codex usage widgets' Snooze and Alerts menus, with this widget's own thresholds.
+        ToolStripMenuItem SnoozeMenu()
+        {
+            bool snoozed = Alerts.Snoozed(cfg, Alerts.UnixSec(DateTime.UtcNow));
+            List<ToolStripItem> items = new List<ToolStripItem>();
+            items.Add(Item("For 1 hour", false, delegate { SetSnooze("1h"); }));
+            items.Add(Item("Until tomorrow morning", false, delegate { SetSnooze("morning"); }));
+            if (snoozed)
+            {
+                items.Add(new ToolStripSeparator());
+                items.Add(Item("Resume alerts now", false, delegate { SetSnooze("off"); }));
+            }
+            ToolStripMenuItem m = Sub(snoozed ? "Snoozed until " + Alerts.FormatSnoozeEnd(cfg.SnoozeUntil, DateTime.Now) : "Snooze alerts", items.ToArray());
+            m.Enabled = cfg.Alerts;
+            return m;
+        }
+
+        ToolStripMenuItem AlertsMenu()
+        {
+            List<ToolStripItem> items = new List<ToolStripItem>();
+            bool on = cfg.Alerts;
+            items.Add(Item("Show alerts", on, delegate { SetAlerts(!on); }));
+            items.Add(new ToolStripSeparator());
+            foreach (int v in Alerts.UsageChoices)
+            {
+                int t = v;
+                ToolStripMenuItem it = Item("At " + t + "% used (CPU, memory)", Array.IndexOf(cfg.AlertAt, t) >= 0, delegate { cfg.AlertAt = Alerts.Toggle(cfg.AlertAt, t); cfg.Save(); });
+                it.Enabled = on; items.Add(it);
+            }
+            items.Add(new ToolStripSeparator());
+            foreach (int v in Alerts.TempChoices)
+            {
+                int t = v;
+                ToolStripMenuItem it = Item("At " + Fmt.TempLong(t, cfg.Fahrenheit) + " (temperature)", Array.IndexOf(cfg.AlertTempC, t) >= 0, delegate { cfg.AlertTempC = Alerts.Toggle(cfg.AlertTempC, t); cfg.Save(); });
+                it.Enabled = on; items.Add(it);
+            }
+            items.Add(new ToolStripSeparator());
+            items.Add(Item("Send a test alert", false, delegate { SendTestAlert(); }));
+            return Sub(Alerts.MenuTitle(cfg), items.ToArray());
+        }
+
+        void SendTestAlert()
+        {
+            string text = Alerts.TestText(cfg);
+            Thread th = new Thread(delegate()
+            {
+                if (Toast.Show("HW Widget alerts work", text)) return;
+                try { BeginInvoke((MethodInvoker)delegate { MessageBox.Show("Windows did not accept the notification. Check that notifications are on for Windows PowerShell (Settings > System > Notifications).", "HW Widget", MessageBoxButtons.OK, MessageBoxIcon.Information); }); } catch { }
+            });
+            th.IsBackground = true; th.Start();
+        }
 
         void ShowMenu()
         {
@@ -359,6 +582,9 @@ namespace HwWidget
             menu.Items.Add(head);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Item("Refresh now", false, delegate { wake.Set(); }));
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(SnoozeMenu());
+            menu.Items.Add(AlertsMenu());
             menu.Items.Add(Sub("Refresh every",
                 Item("1 second", cfg.IntervalSec == 1, delegate { SetInterval(1); }),
                 Item("2 seconds", cfg.IntervalSec == 2, delegate { SetInterval(2); }),
@@ -372,6 +598,10 @@ namespace HwWidget
                 Item("Disk", cfg.FourthMetric == Fourth.Disk, delegate { SetFourth(Fourth.Disk); })));
             bool down = cfg.Download;
             menu.Items.Add(Item("Show download speed", down, delegate { SetDownload(!down); }));
+            bool compact = cfg.Compact;
+            menu.Items.Add(Item("Compact pill", compact, delegate { SetCompact(!compact); }));
+            bool all = cfg.AllTaskbars;
+            menu.Items.Add(Item("Show on every taskbar", all, delegate { SetAllTaskbars(!all); }));
             menu.Items.Add(new ToolStripSeparator());
             bool helper = HelperSetup.Installed;
             menu.Items.Add(Item(helper ? "Remove CPU temperature helper (admin)" : "Enable CPU temperature (admin)", false, delegate { ToggleHelper(!helper); }));
@@ -415,10 +645,12 @@ namespace HwWidget
 
         void Quit()
         {
+            Watchdog.ExitedByUser();
             stopping = true; wake.Set(); tick.Stop();
             if (fgHook != IntPtr.Zero) { Native.UnhookWinEvent(fgHook); fgHook = IntPtr.Zero; }
             try { if (worker != null) worker.Join(2000); } catch { }
             card.HideQuiet(); HideQuiet();
+            foreach (BarPill p in extras) p.HideQuiet();
             Application.Exit();
         }
 
@@ -445,6 +677,7 @@ namespace HwWidget
                 if (args.Length >= 1 && args[0] == "--uninstall-helper") return HelperSetup.Uninstall();
                 if (args.Length >= 1 && args[0] == "--install") return SelfInstall.Install(InstallArgs.Parse(args, 1));
                 if (args.Length >= 1 && args[0] == "--uninstall") return SelfInstall.Uninstall(InstallArgs.Parse(args, 1));
+                if (args.Length >= 1 && args[0] == "--watchdog") return Watchdog.Run();
             }
             catch (Exception ex)
             {
@@ -453,9 +686,10 @@ namespace HwWidget
             }
 
             bool created;
-            using (Mutex single = new Mutex(true, @"Local\HWWidget.Single", out created))
+            using (Mutex single = new Mutex(true, Watchdog.MutexName, out created))
             {
                 if (!created) return 0;
+                Watchdog.Started();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { Log(e.Exception); };

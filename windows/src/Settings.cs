@@ -24,6 +24,12 @@ namespace HwWidget
         public Fourth FourthMetric = Fourth.Auto;
         public int OffsetFromRight = -1;          // DIP from the taskbar's right edge; -1 = automatic
         public bool Download = true;              // the live download-rate cell
+        public bool Compact;                      // Compact pill: numbers and bars without the labels
+        public bool AllTaskbars = true;           // Show on every taskbar: 1 more pill on each other monitor's taskbar
+        public bool Alerts = true;                // Windows notifications when CPU, memory or temperature stays high
+        public int[] AlertAt = { 90 };            // CPU and memory, % used (choices in HwWidget.Alerts.UsageChoices)
+        public int[] AlertTempC = { 90 };         // temperature, °C (choices in HwWidget.Alerts.TempChoices)
+        public long SnoozeUntil;                  // Unix seconds; 0 = not snoozed
 
         public static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HWWidget"); } }
         static string FilePath { get { return Path.Combine(Dir, "settings.ini"); } }
@@ -50,8 +56,43 @@ namespace HwWidget
                 else if (k == "fourth") { string lv = v.ToLowerInvariant(); s.FourthMetric = lv == "gpu" ? Fourth.Gpu : lv == "disk" ? Fourth.Disk : Fourth.Auto; }
                 else if (k == "offset" && int.TryParse(v, out n)) s.OffsetFromRight = n;
                 else if (k == "download") s.Download = v.ToLowerInvariant() != "off";
+                else if (k == "compact") s.Compact = v.ToLowerInvariant() == "on";
+                else if (k == "all_taskbars") s.AllTaskbars = v.ToLowerInvariant() != "off";
+                else if (k == "alerts") s.Alerts = v.ToLowerInvariant() != "off";
+                else if (k == "alert_at") s.AlertAt = Ints(v, HwWidget.Alerts.UsageChoices);
+                else if (k == "alert_temp") s.AlertTempC = Ints(v, HwWidget.Alerts.TempChoices);
+                else if (k == "snooze_until") { long l; if (long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out l) && l > 0) s.SnoozeUntil = l; }
             }
             return s;
+        }
+
+        // "90, 75" -> {90, 75}: only the listed choices, each once, highest first; an empty value means none.
+        internal static int[] Ints(string v, int[] choices)
+        {
+            List<int> list = new List<int>();
+            foreach (string part in v.Split(','))
+            {
+                int n;
+                if (int.TryParse(part.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n) && Array.IndexOf(choices, n) >= 0 && !list.Contains(n)) list.Add(n);
+            }
+            list.Sort(); list.Reverse();
+            return list.ToArray();
+        }
+
+        static string Join(int[] v)
+        {
+            string[] s = new string[v.Length];
+            for (int i = 0; i < v.Length; i++) s[i] = v[i].ToString(CultureInfo.InvariantCulture);
+            return string.Join(",", s);
+        }
+
+        // Every key, in the file's own order; a key missing here would be dropped by the next save.
+        internal string Text()
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "interval={0}\r\nunit={1}\r\nfourth={2}\r\noffset={3}\r\ndownload={4}\r\ncompact={5}\r\nall_taskbars={6}\r\nalerts={7}\r\nalert_at={8}\r\nalert_temp={9}\r\nsnooze_until={10}\r\n",
+                IntervalSec, Fahrenheit ? "F" : "C", FourthMetric.ToString().ToLowerInvariant(), OffsetFromRight, Download ? "on" : "off",
+                Compact ? "on" : "off", AllTaskbars ? "on" : "off", Alerts ? "on" : "off", Join(AlertAt), Join(AlertTempC), SnoozeUntil);
         }
 
         public void Save()
@@ -59,9 +100,7 @@ namespace HwWidget
             try
             {
                 Directory.CreateDirectory(Dir);
-                File.WriteAllText(FilePath, string.Format(CultureInfo.InvariantCulture,
-                    "interval={0}\r\nunit={1}\r\nfourth={2}\r\noffset={3}\r\ndownload={4}\r\n",
-                    IntervalSec, Fahrenheit ? "F" : "C", FourthMetric.ToString().ToLowerInvariant(), OffsetFromRight, Download ? "on" : "off"));
+                File.WriteAllText(FilePath, Text());
             }
             catch { }
         }

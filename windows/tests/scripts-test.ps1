@@ -30,6 +30,27 @@ foreach ($name in @("hwwidget-[1]-$PID", "hw widget-main (1) & co-$PID", "hwwidg
     }
     Remove-Item -LiteralPath $box -Recurse -Force -ErrorAction SilentlyContinue
 }
+# Release download: tools\package.ps1 into a scratch folder gives the zip the installer needs, its checksum and the notes.
+$pkg = Join-Path ([IO.Path]::GetTempPath()) "hwwidget-dist-$PID"
+$ver = [regex]::Match([IO.File]::ReadAllText((Join-Path $win 'src\Install.cs')), 'Version = "([0-9.]+)"').Groups[1].Value
+$package = Join-Path (Split-Path $win) 'tools\package.ps1'
+& powershell -NoProfile -ExecutionPolicy Bypass -File $package -OutDir $pkg -Version $ver *> $null
+Check 'package: builds with the widget version' ($LASTEXITCODE -eq 0)
+$zipPath = Join-Path $pkg 'hw-widget-windows.zip'
+if (Test-Path -LiteralPath $zipPath) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $z = [IO.Compression.ZipFile]::OpenRead($zipPath)
+    try { $names = @($z.Entries | ForEach-Object { $_.FullName }) } finally { $z.Dispose() }
+    $need = @('Install HW Widget (Windows).cmd', 'Uninstall HW Widget (Windows).cmd', 'windows/build.cmd', 'windows/app.manifest', 'README.md', 'LICENSE') +
+        @(Get-ChildItem -LiteralPath (Join-Path $win 'src') -Filter *.cs | ForEach-Object { "windows/src/$($_.Name)" })
+    Check 'package: the zip holds the install files, the build and every source file' (@($need | Where-Object { $names -notcontains $_ }).Count -eq 0)
+    $sum = [IO.File]::ReadAllText((Join-Path $pkg 'SHA256SUMS.txt'))
+    Check 'package: SHA256SUMS.txt names the zip with its hash' ($sum -eq ('{0}  hw-widget-windows.zip' -f (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()) + "`n")
+    Check 'package: release notes are written' ((Get-Item -LiteralPath (Join-Path $pkg 'release-notes.md')).Length -gt 0)
+} else { Check 'package: the zip is written' $false }
+& powershell -NoProfile -ExecutionPolicy Bypass -File $package -OutDir $pkg -Version '0.0.1' *> $null
+Check 'package: a tag that is not the widget version fails' ($LASTEXITCODE -ne 0)
+Remove-Item -LiteralPath $pkg -Recurse -Force -ErrorAction SilentlyContinue
 # The installer notices a window that runs inside an app's private file copy (MSIX virtualization), where an
 # install is invisible at sign-in and dies with the app, and installs through Task Scheduler instead.
 $installer = Join-Path (Split-Path $win) 'Install HW Widget (Windows).cmd'
@@ -341,7 +362,8 @@ try {
         $v.HWW_T_UNINSTALL_RC = "$rc"
         $out = Invoke-Copy $copy '' $v
         $manual = @(Get-Log $v | Where-Object { $_ -like 'reg|*|delete|*\CurrentVersion\Run|/v|HWWidget|/f' }).Count -eq 1
-        if ($rc) { CheckRun "TC-249 uninstaller: exit code $rc from --uninstall runs the manual cleanup" ($manual -and -not (Test-Path -LiteralPath $lnk)) $out $v }
+        $watchdog = @(Get-Log $v | Where-Object { $_ -like 'schtasks|*|/Delete|/TN|HW Widget watchdog|/F' }).Count -eq 1
+        if ($rc) { CheckRun "TC-249 uninstaller: exit code $rc from --uninstall runs the manual cleanup" ($manual -and $watchdog -and -not (Test-Path -LiteralPath $lnk)) $out $v }
         else { CheckRun 'TC-249 uninstaller: exit code 0 skips the manual cleanup' ((-not $manual) -and ($out -match 'OK   HW Widget removed')) $out $v }
     }
     # TC-249 (QA-04): a start Windows refuses ("Access is denied", as when an antivirus blocks the exe) also sets 5.
