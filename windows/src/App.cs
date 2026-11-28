@@ -358,6 +358,7 @@ namespace HwWidget
             ToolStripMenuItem head = Item("HW Widget", false, null); head.Enabled = false;
             menu.Items.Add(head);
             menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(Item("Refresh now", false, delegate { wake.Set(); }));
             menu.Items.Add(Sub("Refresh every",
                 Item("1 second", cfg.IntervalSec == 1, delegate { SetInterval(1); }),
                 Item("2 seconds", cfg.IntervalSec == 2, delegate { SetInterval(2); }),
@@ -378,7 +379,12 @@ namespace HwWidget
             menu.Items.Add(Item("Start with Windows", auto, delegate { Settings.StartsWithWindows = !auto; }));
             menu.Items.Add(Item("Reset position", false, delegate { cfg.OffsetFromRight = -1; cfg.Save(); Housekeep(); Redraw(); }));
             menu.Items.Add(Item("Open Task Manager", false, delegate { try { Process.Start("taskmgr.exe"); } catch { } }));
+            menu.Items.Add(Item("Open data folder", false, delegate { try { Directory.CreateDirectory(Settings.Dir); Process.Start("explorer.exe", "\"" + Settings.Dir + "\""); } catch { } }));
+            ToolStripMenuItem un = Item("Uninstall...", false, delegate { Uninstall(); });
+            un.Enabled = Uninstaller.Find() != null;
+            menu.Items.Add(un);
             menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(Item("About (version " + AppInfo.Version + ")", false, delegate { try { Process.Start(AppInfo.HomeUrl); } catch { } }));
             menu.Items.Add(Item("Exit", false, delegate { Quit(); }));
             if (dark) foreach (ToolStripItem it in menu.Items) if (it is ToolStripSeparator) it.ForeColor = Palette.Hex("#3A3A55");
             menu.Show(Cursor.Position);
@@ -395,6 +401,16 @@ namespace HwWidget
                 wake.Set();
             });
             t.IsBackground = true; t.Start();
+        }
+
+        // Asks first, then starts the repo's own uninstaller (it stops this widget and removes it); runs nothing else.
+        void Uninstall()
+        {
+            string cmd = Uninstaller.Find();
+            if (cmd == null) return;
+            if (MessageBox.Show("Remove HW Widget from this PC?\n\nThis stops it, removes it from Windows startup and deletes its settings.", "HW Widget", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try { Process.Start(Uninstaller.StartInfo(cmd)); }
+            catch (Exception ex) { MessageBox.Show("The uninstaller could not be started: " + ex.Message, "HW Widget", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
 
         void Quit()

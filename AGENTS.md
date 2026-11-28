@@ -11,6 +11,8 @@ top bar and the macOS menu bar. Built from source on the user's machine; no admi
 The no-argument run prints `SKIP <platform> (<reason>)` for each check this machine can't run; Docker counts as missing
 when `docker info` doesn't answer within 15 s.
 
+- `sh tools/verify.sh privacy`: `tools/privacy-check.sh`, no tokens, user folders or private names in tracked files, in about
+  1 s on any OS; the no-argument run starts with it. `CIW_PRIVATE_WORDS="a|b|c"` adds a scan for private names.
 - `sh tools/verify.sh windows-core`: build with `windows/build.ps1`, then the self-test, in about 15 s: the fast loop for a
   change in `windows/src`. Needs Windows.
 - `sh tools/verify.sh windows`: `windows/tests/run.ps1` = the same, then `windows/tests/scripts-test.ps1` (scratch folders
@@ -35,6 +37,12 @@ when `docker info` doesn't answer within 15 s.
   pill's cells are `Render.cs` / `model.js` / `Core.swift`; drawing is `Render.cs` / `render.js` / `App.swift`. A change to
   one usually needs its 2 counterparts, a check in each port, and the check counts in README's "Develop and test" table.
 - Root `Install HW Widget (Windows).cmd` and `Uninstall HW Widget (Windows).cmd`: tested by `windows/tests/scripts-test.ps1`.
+
+## Changelog
+
+- Every user-visible change adds 1 line under `## Unreleased` in `CHANGELOG.md` (plain words, 1 line per change). A release
+  turns that heading into `## <version> (<date>)`, matching the GitHub release.
+- The Windows version is `AppInfo.Version` in `windows/src/Install.cs` (shown in the menu's About item): bump it with a release.
 
 ## Rules
 

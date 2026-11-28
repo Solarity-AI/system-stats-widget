@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
-# The repo's 1 verify command: sh tools/verify.sh [windows|windows-core|linux|macos|macos-core ...]
+# The repo's 1 verify command: sh tools/verify.sh [privacy|windows|windows-core|linux|macos|macos-core ...]
 # With no argument it runs every platform check this machine can run; CI calls it with 1 platform per job.
+#   privacy       tools/privacy-check.sh: no tokens, user folders or private names in tracked files (runs anywhere)
 #   windows       windows/tests/run.ps1: build, --selftest, scripts-test.ps1 (needs Windows)
 #   windows-core  windows/tests/run.ps1 -SkipScripts: build and --selftest only, the fast loop for windows/src (needs Windows)
 #   linux         linux/tests/run-docker.sh: GNOME extension tests in Docker
@@ -30,16 +31,16 @@ has_docker() {
 }
 no_docker="Docker not found or not answering within 15 s"
 if [ $# -eq 0 ]; then
-  set --
+  set -- privacy
   if is_windows; then set -- "$@" windows; else echo "SKIP windows (needs Windows)"; fi
   if [ "$os" = Darwin ]; then set -- "$@" macos; else echo "SKIP macos (needs a Mac)"; fi
   if has_docker; then set -- "$@" linux macos-core; else echo "SKIP linux, macos-core ($no_docker)"; fi
-  [ $# -eq 0 ] && { echo "SKIP nothing this machine can run (needs Windows, macOS or Docker)"; exit 0; }
 fi
 fails=0
 for p in "$@"; do
   echo "== $p"
   case "$p" in
+    privacy) sh tools/privacy-check.sh ;;
     windows) powershell -NoProfile -ExecutionPolicy Bypass -File windows/tests/run.ps1 ;;
     windows-core) powershell -NoProfile -ExecutionPolicy Bypass -File windows/tests/run.ps1 -SkipScripts ;;
     linux) if has_docker; then sh linux/tests/run-docker.sh; else echo "$no_docker"; false; fi ;;

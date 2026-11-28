@@ -465,6 +465,26 @@ namespace HwWidget
             check("TC-310 install: exit codes 0, 4 and 7 as before, and no helper without --cpu-temp",
                 SelfInstall.Outcome(true, false, delegate { askedAnyway = true; return false; }) == 0 && SelfInstall.Outcome(false, false, delegate { askedAnyway = true; return false; }) == 4 && !askedAnyway &&
                 SelfInstall.Outcome(true, true, delegate { return true; }) == 0 && SelfInstall.Outcome(false, true, delegate { return true; }) == 4 && SelfInstall.Outcome(true, true, delegate { return false; }) == 7);
+            // The menu's Uninstall item finds the uninstaller from the saved install folder or from windows\bin, else stays off.
+            string unBox = Path.Combine(tmp, "hwwidget-selftest-uninst-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string repoBox = Path.Combine(unBox, "repo"), binBox = Path.Combine(repoBox, "windows\\bin"), setBox = Path.Combine(unBox, "settings"), emptyBox = Path.Combine(unBox, "elsewhere");
+                Directory.CreateDirectory(binBox); Directory.CreateDirectory(setBox); Directory.CreateDirectory(emptyBox);
+                string cmdFile = Path.Combine(repoBox, Uninstaller.CmdName);
+                File.WriteAllText(cmdFile, "@echo off\r\n");
+                bool none = Uninstaller.Find(setBox, emptyBox) == null;
+                bool fromBin = Uninstaller.Find(setBox, binBox) == cmdFile;
+                File.WriteAllText(Path.Combine(setBox, Uninstaller.SourceFile), repoBox + "\r\n");
+                bool fromSaved = Uninstaller.Find(setBox, emptyBox) == cmdFile;
+                File.WriteAllText(Path.Combine(setBox, Uninstaller.SourceFile), Path.Combine(unBox, "gone"));
+                bool staleSaved = Uninstaller.Find(setBox, emptyBox) == null;
+                ProcessStartInfo upsi = Uninstaller.StartInfo(cmdFile);
+                check("TC-311 menu: Uninstall finds the uninstaller from the saved folder or windows\\bin, and is off without one",
+                    none && fromBin && fromSaved && staleSaved && upsi.FileName == "cmd.exe" && upsi.Arguments.Contains(Uninstaller.CmdName) && upsi.WorkingDirectory == repoBox);
+            }
+            finally { try { Directory.Delete(unBox, true); } catch { } }
+            check("TC-312 menu: About shows a 3-part version and the repo link", System.Text.RegularExpressions.Regex.IsMatch(AppInfo.Version, @"^\d+\.\d+\.\d+$") && AppInfo.HomeUrl.StartsWith("https://github.com/Solarity-AI/"));
             // The CPU temperature helper's reading counts only from the installed helper's folder owned by Administrators or SYSTEM.
             SecurityIdentifier me = WindowsIdentity.GetCurrent().User;
             bool meSystem = me.IsWellKnown(WellKnownSidType.LocalSystemSid);

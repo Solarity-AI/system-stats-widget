@@ -59,6 +59,9 @@ rem it passed and runs; 3 is a failed self-test, and any other code (a crash, a 
 if not "%RC%"=="0" if not "%RC%"=="4" if not "%RC%"=="7" if not "%RC%"=="8" goto selftest
 del "%OLD%" >nul 2>&1
 if /i not "%EXE%"=="%OLDEXE%" del "%OLDEXE%" >nul 2>&1
+rem The widget's Uninstall menu item finds this folder's uninstaller through this file.
+if not exist "%LOCALAPPDATA%\HWWidget" mkdir "%LOCALAPPDATA%\HWWidget" >nul 2>&1
+>"%LOCALAPPDATA%\HWWidget\install-source.txt" <nul set /p "=%~dp0"
 if "%RC%"=="4" goto startup
 if "%RC%"=="7" goto helper
 if "%RC%"=="8" goto startup
