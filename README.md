@@ -1,4 +1,4 @@
-# HW Widget
+# System Stats Widget
 
 [![CI](https://github.com/Solarity-AI/system-stats-widget/actions/workflows/ci.yml/badge.svg)](https://github.com/Solarity-AI/system-stats-widget/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Solarity-AI/system-stats-widget)](https://github.com/Solarity-AI/system-stats-widget/releases/latest)
