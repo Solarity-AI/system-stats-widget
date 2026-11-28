@@ -84,3 +84,9 @@ jobs:
         with:
           name: macos-renders
           path: ${{ runner.temp }}/render
+
+  privacy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh tools/verify.sh privacy
