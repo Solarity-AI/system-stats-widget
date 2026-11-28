@@ -1,7 +1,7 @@
 # HW Widget
 
-[![CI](https://github.com/Solarity-AI/hw-widget/actions/workflows/ci.yml/badge.svg)](https://github.com/Solarity-AI/hw-widget/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/Solarity-AI/hw-widget)](https://github.com/Solarity-AI/hw-widget/releases/latest)
+[![CI](https://github.com/Solarity-AI/system-stats-widget/actions/workflows/ci.yml/badge.svg)](https://github.com/Solarity-AI/system-stats-widget/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Solarity-AI/system-stats-widget)](https://github.com/Solarity-AI/system-stats-widget/releases/latest)
 [![License: Solarity AI Use License](https://img.shields.io/badge/license-Solarity%20AI%20Use-blue.svg)](LICENSE)
 ![Windows | GNOME | macOS](https://img.shields.io/badge/platforms-Windows%20%7C%20GNOME%20%7C%20macOS-555)
 
@@ -15,7 +15,7 @@ Open it for details: GPU temperature and memory, disk activity and upload speed.
 
 ## Quick start
 
-[Download the latest release](https://github.com/Solarity-AI/hw-widget/releases/latest), unzip it, then in that folder:
+[Download the latest release](https://github.com/Solarity-AI/system-stats-widget/releases/latest), unzip it, then in that folder:
 
 | Platform | Install |
 | --- | --- |
@@ -58,7 +58,7 @@ These counters are read only while the card is open, so the closed pill costs no
 
 ## Install
 
-Get the code first: [download the latest release](https://github.com/Solarity-AI/hw-widget/releases/latest) and unzip it, or clone the repository.
+Get the code first: [download the latest release](https://github.com/Solarity-AI/system-stats-widget/releases/latest) and unzip it, or clone the repository.
 
 ### Windows 10 and 11
 
@@ -141,7 +141,7 @@ Each command removes the widget, its startup entry and its settings. Run it from
 | TEMP shows `GPU°` | The CPU has no readable sensor, so the GPU temperature is shown instead. |
 | The pill doesn't appear on GNOME | Log out and back in once; then check `gnome-extensions info hwwidget@solarity.ai`. |
 | The Windows pill disappeared | A full-screen app is in front; it comes back when you leave full screen. |
-| Something else | [Open an issue](https://github.com/Solarity-AI/hw-widget/issues/new) with your OS, hardware and what the pill shows. |
+| Something else | [Open an issue](https://github.com/Solarity-AI/system-stats-widget/issues/new) with your OS, hardware and what the pill shows. |
 
 ## Develop and test
 
@@ -164,8 +164,8 @@ CI runs all 3 platforms on pull requests and on manual runs, each only when its 
 | Linux / GNOME | Tested in Docker; the GNOME 42 build loads, draws and survives 5 disable/enable cycles in a headless GNOME Shell 42.9 on a real laptop (Intel Core, NVIDIA RTX 4000 Ada); not yet seen in a live desktop session |
 | macOS | Builds, self-test, live probe and renders pass on GitHub's macOS runner (a VM without temperature sensors); not yet run on a physical Mac |
 
-Reports from real GNOME and Mac machines are welcome as [issues](https://github.com/Solarity-AI/hw-widget/issues).
-Report security problems privately through [GitHub security advisories](https://github.com/Solarity-AI/hw-widget/security/advisories/new).
+Reports from real GNOME and Mac machines are welcome as [issues](https://github.com/Solarity-AI/system-stats-widget/issues).
+Report security problems privately through [GitHub security advisories](https://github.com/Solarity-AI/system-stats-widget/security/advisories/new).
 
 ## License
 
