@@ -24,7 +24,7 @@ $m = [regex]::Match($src, 'public const string Version = "([0-9]+\.[0-9]+\.[0-9]
 if (-not $m.Success) { throw 'No AppInfo.Version found in windows\src\Install.cs' }
 $ver = $m.Groups[1].Value
 $changelog = [IO.File]::ReadAllText((Join-Path $root 'CHANGELOG.md'))
-# The newest numbered heading ("## 1.3.0 (2026-11-28)"); "## Unreleased" above it is skipped.
+# The newest numbered heading ("## 1.4.0 (2026-11-28)"); "## Unreleased" above it is skipped.
 $h = [regex]::Match($changelog, '(?m)^## \[?([0-9]+\.[0-9]+\.[0-9]+)\]?')
 if (-not $h.Success -or $h.Groups[1].Value -ne $ver) { throw "CHANGELOG.md's newest entry ($($h.Groups[1].Value)) is not the widget version ($ver)" }
 if ($Version -and $Version -ne $ver) { throw "Tag version $Version does not match the widget version $ver" }
