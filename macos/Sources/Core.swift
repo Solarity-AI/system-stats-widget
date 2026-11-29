@@ -37,14 +37,14 @@ struct RGB: Equatable {
 }
 
 enum Colors {
-    static let cpu = (RGB(hex: "38BDF8"), RGB(hex: "818CF8"))
-    static let ram = (RGB(hex: "C084FC"), RGB(hex: "F472B6"))
-    static let gpu = (RGB(hex: "4ADE80"), RGB(hex: "2DD4BF"))
+    static let cpu = (RGB(hex: "38BDF8"), RGB(hex: "3B82F6"))
+    static let ram = (RGB(hex: "2DD4BF"), RGB(hex: "14B8A6"))
+    static let gpu = (RGB(hex: "A3E635"), RGB(hex: "4ADE80"))
     static let disk = (RGB(hex: "FBBF24"), RGB(hex: "F97316"))
-    static let net = (RGB(hex: "60A5FA"), RGB(hex: "A78BFA"))
-    static let hot = RGB(hex: "F43F5E")
+    static let net = (RGB(hex: "A5B4FC"), RGB(hex: "818CF8"))
+    static let hot = RGB(hex: "EF4444")
     static let warm = RGB(hex: "F59E0B")
-    static let rainbow = ["22D3EE", "60A5FA", "A78BFA", "F472B6", "FB923C", "FACC15", "34D399"].map { RGB(hex: $0) }
+    static let rainbow = ["22D3EE", "38BDF8", "2DD4BF", "34D399", "A3E635", "FACC15", "FB923C"].map { RGB(hex: $0) }
 }
 
 struct Palette {
@@ -54,16 +54,16 @@ struct Palette {
 
     static let darkTheme = Palette(
         bg1: RGB(hex: "2A2A40"), bg2: RGB(hex: "18182A"), text: RGB(hex: "F8FAFC"), sub: RGB(hex: "A5ABC3"),
-        track: RGB(1, 1, 1, 0.14), sep: RGB(1, 1, 1, 0.12), warn: RGB(hex: "FCD34D"), crit: RGB(hex: "FF8FA3"),
+        track: RGB(1, 1, 1, 0.14), sep: RGB(1, 1, 1, 0.12), warn: RGB(hex: "FCD34D"), crit: RGB(hex: "FCA5A5"),
         card1: RGB(hex: "26263B"), card2: RGB(hex: "15151F"), edge: RGB(0, 0, 0, 0.27), borderAlpha: 0.69, dark: true)
     static let lightTheme = Palette(
         bg1: RGB(hex: "FFFFFF"), bg2: RGB(hex: "EEF1F8"), text: RGB(hex: "111827"), sub: RGB(hex: "5B6478"),
-        track: RGB(0.07, 0.09, 0.15, 0.18), sep: RGB(0.07, 0.09, 0.15, 0.12), warn: RGB(hex: "92400E"), crit: RGB(hex: "BE123C"),
+        track: RGB(0.07, 0.09, 0.15, 0.18), sep: RGB(0.07, 0.09, 0.15, 0.12), warn: RGB(hex: "92400E"), crit: RGB(hex: "B91C1C"),
         card1: RGB(hex: "FFFFFF"), card2: RGB(hex: "F3F5FB"), edge: RGB(0.06, 0.09, 0.16, 0.13), borderAlpha: 0.92, dark: false)
 }
 
 private let rampT: [Double] = [35, 50, 65, 75, 85, 95]
-private let rampC = ["22D3EE", "34D399", "A3E635", "FACC15", "FB923C", "F43F5E"].map { RGB(hex: $0) }
+private let rampC = ["22D3EE", "34D399", "A3E635", "FACC15", "FB923C", "EF4444"].map { RGB(hex: $0) }
 
 func tempColor(_ c: Double) -> RGB {
     guard c.isFinite else { return RGB(hex: "94A3B8") }
@@ -440,7 +440,7 @@ func coreSelfTest() -> (passed: Int, failed: Int) {
     check("fmt: rate", Fmt.rate(1536) == "1.5 KB/s" && Fmt.rate(48e6) == "46 MB/s" && Fmt.rate(12) == "12 B/s")
     check("fmt: gb", Fmt.gb(7.94) == "7.9 GB" && Fmt.gb(31.8) == "32 GB")
     check("color: hex round trip", RGB(hex: "#38BDF8").hex == "#38BDF8")
-    check("color: ramp ends", tempColor(20).hex == "#22D3EE" && tempColor(120).hex == "#F43F5E")
+    check("color: ramp ends", tempColor(20).hex == "#22D3EE" && tempColor(120).hex == "#EF4444")
     check("color: ramp midpoint 42.5 C", tempColor(42.5).hex == RGB(hex: "22D3EE").mix(RGB(hex: "34D399"), 0.5).hex)
     check("level: thresholds", level(74, Thresholds.cpu) == 0 && level(75, Thresholds.cpu) == 1 && level(90, Thresholds.cpu) == 2 && level(.nan, Thresholds.cpu) == 0)
 
@@ -552,6 +552,6 @@ func coreSelfTest() -> (passed: Int, failed: Int) {
     }
     check("TC-259 contrast: light thermal-state label and value", worstContrast(states) >= 4.5)
     check("TC-259 contrast: light warn and crit", worstContrast([lp.warn, lp.crit]) >= 4.5)
-    check("TC-259 contrast: dark mode unchanged", Palette.darkTheme.warn.hex == "#FCD34D" && Palette.darkTheme.crit.hex == "#FF8FA3")
+    check("TC-259 contrast: dark mode unchanged", Palette.darkTheme.warn.hex == "#FCD34D" && Palette.darkTheme.crit.hex == "#FCA5A5")
     return (passed, failed)
 }

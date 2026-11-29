@@ -33,14 +33,38 @@ namespace HwWidget
             GpuInfo i = new GpuInfo(); i.Name = "Intel(R) UHD Graphics"; i.Integrated = true; i.Percent = hot ? 40 : 3; i.MemUsedGB = 0.1;
             s.Gpus = new GpuInfo[] { g, i };
             s.GpuPercent = g.Percent; s.GpuName = g.Name; s.GpuTempC = g.TempC;
+            if (hot)   // a busy machine: every list full, both GPUs busy
+            {
+                s.TopCpu = new TopProc[] { new TopProc("Blender", 61), new TopProc("chrome", 14), new TopProc("MsMpEng", 8), new TopProc("Code", 6), new TopProc("Teams", 4) };
+                s.TopRam = new TopProc[] { new TopProc("Blender", 14.2 * 1073741824), new TopProc("chrome", 6.3 * 1073741824), new TopProc("Teams", 1.6 * 1073741824),
+                                           new TopProc("Code", 1.1 * 1073741824), new TopProc("MsMpEng", 520 * 1048576) };
+                s.TopRead = new TopProc[] { new TopProc("Blender", 310e6), new TopProc("OneDrive", 42e6), new TopProc("MsMpEng", 18e6), new TopProc("chrome", 2.4e6), new TopProc("System", 600e3) };
+                g.Top = new TopProc[] { new TopProc("Blender", 88), new TopProc("dwm", 5), new TopProc("chrome", 3), new TopProc("Teams", 1), new TopProc("Code", 1) };
+                i.Top = new TopProc[] { new TopProc("chrome", 22), new TopProc("dwm", 9), new TopProc("Teams", 4), new TopProc("explorer", 2), new TopProc("Code", 1) };
+                s.TopConn = new TopProc[] { new TopProc("chrome", 112), new TopProc("OneDrive", 41), new TopProc("Teams", 23), new TopProc("svchost", 14), new TopProc("Code", 3) };
+                s.Sensors = new TopProc[] { new TopProc("CPU · Package", 93), new TopProc("CPU · Core #5", 92), new TopProc("GPU · Quadro RTX 4000 Max-Q", 86),
+                                            new TopProc("ACPI zone CPUZ", 84), new TopProc("Drive · Samsung SSD 970", 61) };
+            }
             if (kind == "warm") { s.CpuTempC = 82; s.CpuPercent = 78; s.RamPercent = 83; s.GpuPercent = 88; g.Percent = 88; }
             if (kind == "top")
             {
-                s.TopCpu = new TopProc[] { new TopProc("chrome", 9.4), new TopProc("Code", 6.1), new TopProc("MsMpEng", 2.2) };
-                s.TopRam = new TopProc[] { new TopProc("chrome", 4.1 * 1073741824), new TopProc("Teams", 1.3 * 1073741824), new TopProc("Code", 640 * 1048576) };
-                s.TopRead = new TopProc[] { new TopProc("OneDrive", 6.2e6), new TopProc("chrome", 140e3) };
-                g.Top = new TopProc[] { new TopProc("dwm", 7), new TopProc("chrome", 4) };
+                s.TopCpu = new TopProc[] { new TopProc("chrome", 9.4), new TopProc("Code", 6.1), new TopProc("MsMpEng", 2.2), new TopProc("Teams", 1.8), new TopProc("explorer", 0.9) };
+                s.TopRam = new TopProc[] { new TopProc("chrome", 4.1 * 1073741824), new TopProc("Teams", 1.3 * 1073741824), new TopProc("Code", 640 * 1048576),
+                                           new TopProc("MsMpEng", 410 * 1048576), new TopProc("OneDrive", 220 * 1048576) };
+                s.TopRead = new TopProc[] { new TopProc("OneDrive", 6.2e6), new TopProc("chrome", 140e3), new TopProc("Code", 96e3), new TopProc("MsMpEng", 41e3), new TopProc("System", 12e3) };
+                g.Top = new TopProc[] { new TopProc("dwm", 7), new TopProc("chrome", 4), new TopProc("Code", 2), new TopProc("Teams", 1), new TopProc("explorer", 1) };
                 i.Top = new TopProc[0];
+                s.TopConn = new TopProc[] { new TopProc("chrome", 48), new TopProc("Teams", 17), new TopProc("svchost", 12), new TopProc("OneDrive", 6), new TopProc("Code", 1) };
+                s.Sensors = new TopProc[] { new TopProc("GPU · Quadro RTX 4000 Max-Q", 66), new TopProc("CPU · Core #3", 64), new TopProc("CPU · Package", 63),
+                                            new TopProc("ACPI zone CPUZ", 61), new TopProc("Drive · Samsung SSD 970", 44) };
+                s.CorePercent = new double[16];
+                for (int c = 0; c < 16; c++) s.CorePercent[c] = (c * 37) % 60 + (c == 5 ? 35 : 0);
+                s.Drives = new List<DriveUse>();
+                DriveUse dc = new DriveUse(); dc.Name = "C:"; dc.Label = "Windows"; dc.UsedGB = 402; dc.TotalGB = 476; dc.BusyPercent = 4; s.Drives.Add(dc);
+                DriveUse dd = new DriveUse(); dd.Name = "D:"; dd.Label = "Data"; dd.UsedGB = 1720; dd.TotalGB = 1863; dd.BusyPercent = double.NaN; s.Drives.Add(dd);
+                s.Adapters = new List<NetAdapter>();
+                NetAdapter wifi = new NetAdapter(); wifi.Name = "Intel Wi-Fi 6 AX201"; wifi.DownBps = 176e3; wifi.UpBps = 20e3; s.Adapters.Add(wifi);
+                NetAdapter eth = new NetAdapter(); eth.Name = "Intel Ethernet I219-LM"; eth.DownBps = 6e3; eth.UpBps = 1e3; s.Adapters.Add(eth);
             }
             return s;
         }
@@ -85,7 +109,7 @@ namespace HwWidget
                         using (Graphics g = Graphics.FromImage(canvas))
                         {
                             using (LinearGradientBrush wall = new LinearGradientBrush(new Rectangle(0, 0, canvas.Width, canvas.Height),
-                                dark ? Palette.Hex("#0B1026") : Palette.Hex("#DCE6F5"), dark ? Palette.Hex("#2B1640") : Palette.Hex("#F5E6F0"), 60f))
+                                dark ? Palette.Hex("#0B1026") : Palette.Hex("#DCE6F5"), dark ? Palette.Hex("#1A2440") : Palette.Hex("#E6EEF5"), 60f))
                                 g.FillRectangle(wall, 0, 0, canvas.Width, canvas.Height);
                             g.DrawImage(card, 20, 20, card.Width, card.Height);
                         }
@@ -237,7 +261,7 @@ namespace HwWidget
             check("toast: the notification text is escaped and names HW Widget", xml.Contains("A &lt;b&gt; &amp; &quot;c&quot;") && xml.Contains("x&apos;y") && xml.Contains("placement=\"attribution\">HW Widget<") && xml.Contains("launch=\"" + AppInfo.HomeUrl + "\""));
             using (Bitmap plain = Painter.Card(Fake("normal"), false, dp, 1f, false))
             using (Bitmap noted = Painter.Card(Fake("normal"), false, dp, 1f, false, "Alerts snoozed until tomorrow 08:00"))
-                check("card: a snooze line adds 18 DIP above the footer", noted.Height - plain.Height == 18);
+                check("card: a snooze line adds 24 DIP above the footer", noted.Height - plain.Height == (int)Painter.NoteH);
             WatchdogChecks(check);
             EveryTaskbarChecks(check);
         }
@@ -486,14 +510,18 @@ namespace HwWidget
                 !gp["0x00000000_0x0000D1B7"].ContainsKey(0) && gp["0x00000000_0x0000AAAA"][77] == 9);
             check("fmt: process memory in MB, then GB", Fmt.Bytes(640 * 1048576.0) == "640 MB" && Fmt.Bytes(999.6 * 1048576) == "1.0 GB" && Fmt.Bytes(4.1 * 1073741824) == "4.1 GB");
             List<Painter.Row> topRows = Painter.CardRows(Fake("top"), false, Palette.For(true));
-            check("card: busiest processes under CPU, Memory, GPU and Disk", topRows[1].Top.Count == 3 && topRows[1].Top[0][0] == "chrome" && topRows[1].Top[0][1] == "9%" &&
-                topRows[2].Top[2][1] == "640 MB" && topRows[3].Top.Count == 2 && topRows[4].Top.Count == 0 && topRows[5].Top[0][1] == "5.9 MB/s" && topRows[5].Sub.Contains("apps by data read") && topRows[6].Top.Count == 0);
-            check("card: rows grow by 15 DIP per process", Painter.RowHeight(topRows[1]) == 46 + 3 * 15 + 3 && Painter.RowHeight(topRows[6]) == 46);
+            check("card: the 5 busiest programs under CPU, Memory, GPU and Disk", TopList.Count == 5 && topRows[1].Top.Count == 5 && topRows[1].Top[0][0] == "chrome" && topRows[1].Top[0][1] == "9%" &&
+                topRows[2].Top.Count == 5 && topRows[2].Top[2][1] == "640 MB" && topRows[3].Top.Count == 5 && topRows[4].Top.Count == 0 && topRows[5].Top.Count == 5 && topRows[5].Top[0][1] == "5.9 MB/s" &&
+                topRows[5].Sub.Contains("apps by data read"));
+            check("card: the 5 programs with the most connections under Network, said honestly", topRows[6].Top.Count == 5 && topRows[6].Top[0][0] == "chrome" && topRows[6].Top[0][1] == "48 connections" &&
+                topRows[6].Top[4][1] == "1 connection" && topRows[6].ListTitle == "Network · programs by open connections" && topRows[6].Sub.Contains("apps by open connections"));
+            check("card: the 5 hottest sensors under Temperature", topRows[0].Top.Count == 5 && topRows[0].Top[0][0].StartsWith("GPU") && topRows[0].Top[0][1] == "66°C" && topRows[0].ListTitle == "Temperature · hottest sensors");
+            check("card: per-core CPU, each drive and each adapter", topRows[1].Cores.Length == 16 && topRows[5].Details.Count == 2 && topRows[5].Details[0].Value == "402 of 476 GB used · 4% busy" &&
+                topRows[5].Details[1].Value == "1720 of 1863 GB used" && topRows[6].Details.Count == 2 && topRows[6].Details[0].Value.StartsWith("↓ " + Fmt.Rate(176e3)));
             string topSaid = Painter.CardAccessibleText(Fake("top"), false);
-            check("a11y: the card reads the busiest processes", topSaid.Contains("CPU 23% (Intel(R) Core(TM) i7-10850H CPU @ 2.70GHz), top: chrome 9%, Code 6%, MsMpEng 2%") && topSaid.Contains("top: OneDrive 5.9 MB/s"));
-            using (Bitmap closed = Painter.Card(Fake("normal"), false, Palette.For(true), 1f, false))
-            using (Bitmap open = Painter.Card(Fake("top"), false, Palette.For(true), 1f, false))
-                check("card: the closed-card snapshot keeps the old height", open.Height - closed.Height == (3 + 3 + 2 + 2) * 15 + 4 * 3);
+            check("a11y: the card reads the busiest processes, hottest sensors and connections", topSaid.Contains("CPU 23% (Intel(R) Core(TM) i7-10850H CPU @ 2.70GHz), top: chrome 9%, Code 6%, MsMpEng 2%, Teams 2%, explorer 1%") &&
+                topSaid.Contains("top: OneDrive 5.9 MB/s") && topSaid.Contains("hottest: GPU") && topSaid.Contains("by connections: chrome 48 connections"));
+            SizeRuleChecks(check);
             // TC-232 (QA-13): a VM's own network adapters count; the host's Hyper-V switch adapter and other virtual adapters don't.
             Dictionary<string, double> vmNet = new Dictionary<string, double>();
             vmNet["Microsoft Hyper-V Network Adapter"] = 1000; vmNet["Microsoft Hyper-V Network Adapter _2"] = 200;
@@ -565,8 +593,8 @@ namespace HwWidget
             check("TC-259 contrast: light temperature colours and the unknown grey reach 4.5:1 (lowest " + lowest.ToString("0.00", CultureInfo.InvariantCulture) + ")", lowest >= 4.5);
             lowest = MinContrast(new Color[] { lp.Warn, lp.Crit, Painter.PinnedColor(lp) }, lightBgs);
             check("TC-259 contrast: light warn, crit and Pinned reach 4.5:1 (lowest " + lowest.ToString("0.00", CultureInfo.InvariantCulture) + ")", lowest >= 4.5);
-            check("TC-259 contrast: dark warn, crit and Pinned are unchanged", Painter.PinnedColor(dp).ToArgb() == Palette.Hex("#A78BFA").ToArgb() &&
-                dp.Warn.ToArgb() == Palette.Hex("#FCD34D").ToArgb() && dp.Crit.ToArgb() == Palette.Hex("#FF8FA3").ToArgb());
+            check("TC-259 contrast: dark warn and Pinned are unchanged, crit is red #FCA5A5 (no pink)", Painter.PinnedColor(dp).ToArgb() == Palette.Hex("#A78BFA").ToArgb() &&
+                dp.Warn.ToArgb() == Palette.Hex("#FCD34D").ToArgb() && dp.Crit.ToArgb() == Palette.Hex("#FCA5A5").ToArgb());
             // TC-264 (QA-22): ages come from a monotonic clock, and a clock that steps back never freezes a re-read.
             check("TC-264 clock: a re-read stays due when the clock steps back", HwSampler.Due(1000, 600000, 3000) && HwSampler.Due(6000, 3000, 3000) && !HwSampler.Due(5000, 3000, 3000));
             check("TC-264 gpu: a negative adapter-list age re-reads the adapters", HwSampler.AdaptersStale(TimeSpan.FromMinutes(-30), false, false) && HwSampler.AdaptersStale(TimeSpan.FromSeconds(-1), true, false));

@@ -50,10 +50,15 @@ Turn the download cell off with **Show download speed** in the same menu.
 The colour is judged on the whole number shown, so `75%` CPU is always amber.
 An unknown value shows a dim dash instead of a guess.
 
-On Windows, the hover card also lists the **3 busiest processes** under CPU (share of all cores), Memory (private working
-set, as Task Manager shows it), each GPU (busiest engine) and Disk.
+On Windows, the hover card is about half the screen: half the work area wide (at least 600 DIP), up to 90% of its
+height, in 2 columns from 760 DIP wide (a 14" laptop included). It lists the **5 busiest processes** under CPU (share of all cores),
+Memory (private working set, as Task Manager shows it), each GPU (busiest engine) and Disk, the **5 hottest sensors**
+and the **5 programs with the most open connections**, plus per-core CPU bars, each drive's used space and busy time and
+each network adapter's speeds. On a laptop-size screen the rows get compact, the chart moves beside the meters and
+the GPUs share 1 list, so every list still shows 5.
 Windows has no per-process network counter without admin rights, so the Disk list ranks apps by the data they read,
-which counts disk reads and network downloads together; the row says so.
+which counts disk reads and network downloads together, and the Network list ranks programs by open connections
+(established TCP connections and UDP endpoints); both say so.
 These counters are read only while the card is open, so the closed pill costs nothing extra.
 
 On Windows, the right-click menu also has:
@@ -64,7 +69,7 @@ On Windows, the right-click menu also has:
 - **Show on every taskbar** (on by default): one more pill on each other monitor's taskbar, with the same card and menu.
 - **Show all programs**: every program in a window you can search, filter (using the CPU, the GPU or reading data) and sort by clicking a column title; copies of a program count as 1 row.
 
-The Windows hover card also has a **Last 24 hours** chart of CPU and temperature, from 5-minute averages kept for 15 days in `history.csv` in the data folder (`%LOCALAPPDATA%\HWWidget`), with the day's peak and the 15-day peak.
+The Windows hover card also has a **Last 24 hours** chart of CPU, memory, GPU and temperature, from 5-minute averages kept for 15 days in `history.csv` in the data folder (`%LOCALAPPDATA%\HWWidget`), with the day's peak and the 15-day peak.
 The settings are saved in `settings.ini` in the same folder; edit it by hand and the running widget picks up the change within 1 refresh.
 The project website is in `site/`.
 
@@ -159,10 +164,10 @@ Each command removes the widget, its startup entry and its settings. Run it from
 
 | Platform | Command | What it checks |
 | --- | --- | --- |
-| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 171 sensor, helper, install, layout, formatting, busiest-process, full-screen, contrast, accessibility, alert, snooze, watchdog, every-taskbar, history chart, program list and settings reload checks |
+| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 199 sensor, helper, install, layout, card-size, formatting, busiest-process, connection, hottest-sensor, full-screen, contrast, accessibility, alert, snooze, watchdog, every-taskbar, history chart, program list and settings reload checks |
 | Windows | `windows\tests\scripts-test.ps1` | 52 build, install, uninstall and release-zip checks (folder names with brackets, spaces, parentheses, `&`, `^`, `%41`, `!` and non-ASCII letters; a fresh self-test report; the Startup shortcut; rollback of a build that fails its self-test or exits with any other code; the Task Scheduler install; the uninstaller's cleanup when the widget can't remove itself; the release zip and its checksum) |
 | Windows | `powershell -File tools\package.ps1` | Builds the release download in `dist\`: `hw-widget-windows.zip`, `SHA256SUMS.txt` and `release-notes.md`; fails when `AppInfo.Version`, the newest CHANGELOG version and the tag differ |
-| Windows | `windows\bin\HWWidget.exe --render <dir>` / `--probe <secs> <csv>` | PNG renders of every state / live sensor log |
+| Windows | `windows\bin\HWWidget.exe --render <dir> [<w>x<h>]` / `--probe <secs> <csv>` / `--cost <secs> <report> [card <w> <h> <scale>]` | PNG renders of every state, or of the hover card at 100% and 150% for a work area of w×h DIP / live sensor log / the widget's own CPU use while sampling |
 | Linux | `sh linux/tests/run-docker.sh` | 138 parser, sensor-tree, nvidia-smi, clock, contrast and model checks, 15 GNOME 42 module checks and 17 install and uninstall checks, in Docker on Debian trixie (GNOME 45+) and Ubuntu 22.04 (GNOME 42), plus PNG renders in `linux/tests/out` |
 | macOS | `sh macos/tests/run-docker.sh` | 74 model, parser, settings, contrast and menu-bar fit checks of the shared core, on Linux in Docker |
 | macOS | `HWWidget --self-test`, `--probe 10`, `--render <dir>` | The same checks, a live sensor log and PNG renders, on a Mac |

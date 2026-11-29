@@ -127,7 +127,7 @@ namespace HwWidget
         {
             ReloadIfChanged();
             HwSnapshot s = last;
-            trend.Add(Alerts.UnixSec(DateTime.UtcNow), s.CpuPercent, TrendTemp(s));
+            trend.Add(Alerts.UnixSec(DateTime.UtcNow), s.CpuPercent, TrendTemp(s), s.RamPercent, s.GpuPercent);
             if (ViewShown) procView.SetData(s.AllProcs);
             Redraw();
             CheckAlerts();
@@ -460,12 +460,15 @@ namespace HwWidget
             string spoken = Painter.CardAccessibleText(last, cfg.Fahrenheit);
             if (Painter.HasTrend(tv)) spoken += ", last 24 hours: " + Painter.TrendPeak(tv, cfg.Fahrenheit).Replace(" · ", ", ").ToLowerInvariant();
             if (spoken != card.AccessibleName) { card.AccessibleName = spoken; card.Text = "HW Widget details: " + spoken; }
-            using (Bitmap b = Painter.Card(last, cfg.Fahrenheit, Palette.For(dark), scale, pinned, SnoozeNote(), tv))
+            // The card is sized from the work area of the monitor the pill is on, in DIP (half its width, up to 90% of
+            // its height), so a monitor or DPI change gives the new size at the next draw.
+            float workW = (work.Right - work.Left) / scale, workH = (work.Bottom - work.Top) / scale;
+            using (Bitmap b = Painter.Card(last, cfg.Fahrenheit, Palette.For(dark), scale, pinned, SnoozeNote(), tv, workW, workH))
             {
                 int m = (int)Math.Round(Painter.CardMargin * scale), gap = (int)Math.Round(6 * scale);
-                int x = anchor.X + anchor.Width / 2 - b.Width / 2;
-                x = Math.Max(work.Left - m + gap, Math.Min(work.Right - b.Width + m - gap, x));
+                int x = ZOrder.CardX(anchor.X + anchor.Width / 2, b.Width, m, gap, work);
                 int y = tb.Height > tb.Width ? anchor.Y - b.Height + m - gap : ZOrder.CardY(tb, mon, b.Height, m, gap);
+                y = ZOrder.ClampCardY(y, b.Height, m, work);
                 card.Present(b, x, y);
             }
             if (!card.Shown2) card.ShowQuiet();
@@ -718,9 +721,11 @@ namespace HwWidget
             try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
             try
             {
+                if (args.Length >= 3 && args[0] == "--render") return TestModes.RenderSize(args[1], args[2]);   // --render <dir> <workW>x<workH>, in DIP
                 if (args.Length >= 2 && args[0] == "--render") return TestModes.Render(args[1]);
                 if (args.Length >= 3 && args[0] == "--probe") return TestModes.Probe(int.Parse(args[1], CultureInfo.InvariantCulture), args[2]);
                 if (args.Length >= 2 && args[0] == "--selftest") return TestModes.SelfTest(args[1]);
+                if (args.Length >= 3 && args[0] == "--cost") return TestModes.Cost(args);
                 if (args.Length >= 1 && args[0] == "--sensor-helper") return SensorHelper.Run();
                 if (args.Length >= 1 && args[0] == "--install-helper") return HelperSetup.Install();
                 if (args.Length >= 1 && args[0] == "--uninstall-helper") return HelperSetup.Uninstall();

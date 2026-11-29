@@ -121,5 +121,20 @@ namespace HwWidget
             bool bottomBar = bar.Top > mon.Top + (mon.Bottom - mon.Top) / 2;
             return bottomBar ? bar.Top - cardHeight + margin - gap : bar.Bottom - margin + gap;
         }
+
+        // The card's left edge: centred on the pill, its visible part kept inside the work area (the left edge wins when
+        // the card is wider than the work area).
+        public static int CardX(int pillCentre, int cardWidth, int margin, int gap, Native.RECT work)
+        {
+            int x = pillCentre - cardWidth / 2;
+            return Math.Max(work.Left - margin + gap, Math.Min(work.Right - cardWidth + margin - gap, x));
+        }
+
+        // Keeps the card's visible part (the bitmap less its shadow margin) inside the work area.
+        public static int ClampCardY(int y, int cardHeight, int margin, Native.RECT work)
+        {
+            int top = work.Top - margin, bottom = work.Bottom - cardHeight + margin;
+            return bottom < top ? top : Math.Max(top, Math.Min(bottom, y));
+        }
     }
 }

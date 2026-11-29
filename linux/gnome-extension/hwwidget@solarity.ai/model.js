@@ -6,31 +6,31 @@ export const DASH = '—';
 export const THRESHOLDS = {temp: [80, 90], cpu: [75, 90], ram: [80, 90], gpu: [85, 95], disk: [80, 95]};
 
 export const COLORS = {
-    cpu: ['#38BDF8', '#818CF8'],
-    ram: ['#C084FC', '#F472B6'],
-    gpu: ['#4ADE80', '#2DD4BF'],
+    cpu: ['#38BDF8', '#3B82F6'],
+    ram: ['#2DD4BF', '#14B8A6'],
+    gpu: ['#A3E635', '#4ADE80'],
     disk: ['#FBBF24', '#F97316'],
-    net: ['#60A5FA', '#A78BFA'],
-    hot: '#F43F5E',
+    net: ['#A5B4FC', '#818CF8'],
+    hot: '#EF4444',
     warm: '#F59E0B',
-    rainbow: ['#22D3EE', '#60A5FA', '#A78BFA', '#F472B6', '#FB923C', '#FACC15', '#34D399'],
+    rainbow: ['#22D3EE', '#38BDF8', '#2DD4BF', '#34D399', '#A3E635', '#FACC15', '#FB923C'],
 };
 
 export const PALETTES = {
     dark: {
         bg1: '#2A2A40', bg2: '#18182A', text: '#F8FAFC', sub: '#A5ABC3',
-        track: [1, 1, 1, 0.14], sep: [1, 1, 1, 0.12], warn: '#FCD34D', crit: '#FF8FA3', pinned: '#A78BFA',
+        track: [1, 1, 1, 0.14], sep: [1, 1, 1, 0.12], warn: '#FCD34D', crit: '#FCA5A5', pinned: '#A78BFA',
         card1: '#26263B', card2: '#15151F', edge: [0, 0, 0, 0.27], borderAlpha: 0.69, dark: true,
     },
     light: {
         bg1: '#FFFFFF', bg2: '#EEF1F8', text: '#111827', sub: '#5B6478',
-        track: [0.07, 0.09, 0.15, 0.18], sep: [0.07, 0.09, 0.15, 0.12], warn: '#92400E', crit: '#BE123C', pinned: '#6D28D9',
+        track: [0.07, 0.09, 0.15, 0.18], sep: [0.07, 0.09, 0.15, 0.12], warn: '#92400E', crit: '#B91C1C', pinned: '#6D28D9',
         card1: '#FFFFFF', card2: '#F3F5FB', edge: [0.06, 0.09, 0.16, 0.13], borderAlpha: 0.92, dark: false,
     },
 };
 
 const RAMP_T = [35, 50, 65, 75, 85, 95];
-const RAMP_C = ['#22D3EE', '#34D399', '#A3E635', '#FACC15', '#FB923C', '#F43F5E'];
+const RAMP_C = ['#22D3EE', '#34D399', '#A3E635', '#FACC15', '#FB923C', '#EF4444'];
 
 export function hexToRgb(h) {
     const s = h.replace('#', '');
