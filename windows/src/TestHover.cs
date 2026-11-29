@@ -33,11 +33,21 @@ namespace HwWidget
                             b.Width == (int)Math.Ceiling((l.W + 2 * Painter.CardMargin) * sc) && b.Height == (int)Math.Ceiling((l.H + 2 * Painter.CardMargin) * sc));
             }
             Painter.CardLayout laptop = Painter.Layout(rows, true, false, 1536, 912), dell = Painter.Layout(rows, true, false, 2560, 1392);
-            check("size: 1 column under 900 DIP (laptop), 2 columns over it (Dell)", laptop.Columns == 1 && dell.Columns == 2);
-            check("size: on the Dell every list shows 5, with per-core bars, drives, adapters and the big chart", dell.ListCap == 5 && dell.Cores && dell.Details && dell.Trend == 2);
-            check("size: on the laptop the lists keep 3 or more lines and the chart stays", laptop.ListCap >= 3 && laptop.Trend >= 1);
+            Painter.CardLayout narrow = Painter.Layout(rows, true, false, 1500, 912);
+            check("size: 2 columns from 760 DIP (laptop and Dell), 1 column below", laptop.Columns == 2 && dell.Columns == 2 && narrow.W < 760 && narrow.Columns == 1);
+            check("size: on the Dell every list shows 5, with per-core bars, drives, adapters and the big chart", dell.ListCap == 5 && dell.Cores && dell.Details && dell.Trend == 2 && !dell.Compact);
+            check("size: on the laptop every list shows 5, compact, with the per-core strip, drives, adapters and the chart beside the meters (" + laptop.Plot + " DIP)",
+                laptop.ListCap == 5 && laptop.Compact && laptop.Cores && laptop.CoreStrip && laptop.Details && laptop.ChartLeft && laptop.Plot >= 90);
+            List<Painter.Row> hotRows = Painter.CardRows(Fake("hot"), false, Palette.For(true));
+            Painter.CardLayout hotLaptop = Painter.Layout(hotRows, true, false, 1536, 912);
+            List<Painter.Row> merged = Painter.ListRows(hotRows, hotLaptop);
+            check("size: with 2 GPU lists the laptop merges them into 1 and still shows 5 lines in every list (" + hotLaptop.H + " of " + hotLaptop.MaxH + " DIP)",
+                hotLaptop.ListCap == 5 && hotLaptop.MergeGpu && hotLaptop.Plot >= 90 && hotLaptop.H <= hotLaptop.MaxH && merged.Count == 6 &&
+                merged[3].ListTitle == "GPU · top programs, all GPUs" && merged[3].Top[0][0] == "Blender" && merged[3].Top.Count >= 5);
+            Painter.CardLayout snug = Painter.Layout(hotRows, true, true, 1536, 860);
+            check("size: a shorter work area shrinks the chart and spacing and drops details before any list goes under 5", snug.ListCap == 5 || (snug.Plot == 90 && !snug.Details));
             Painter.CardLayout tiny = Painter.Layout(rows, true, true, 800, 300);
-            check("size: a very short work area gives up detail step by step, down to the meters alone", tiny.ListCap == 0 && !tiny.Cores && !tiny.Details && tiny.Trend == 0);
+            check("size: a very short work area gives up detail step by step, down to the meters alone", tiny.ListCap == 0 && !tiny.Cores && !tiny.Details && tiny.Trend == 0 && tiny.Plot == 0);
             Native.RECT work = new Native.RECT(); work.Left = 0; work.Top = 0; work.Right = 1920; work.Bottom = 1140;
             check("size: the card is kept inside the work area", ZOrder.ClampCardY(-500, 300, 14, work) == -14 && ZOrder.ClampCardY(1000, 300, 14, work) == 1140 - 300 + 14 &&
                 ZOrder.ClampCardY(200, 300, 14, work) == 200 && ZOrder.ClampCardY(0, 2000, 14, work) == -14);

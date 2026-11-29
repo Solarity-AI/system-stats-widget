@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Windows: the hover card is now about half the screen: half the work area wide (600 DIP or more), up to 90% of its height, with 2 columns over 900 DIP wide and larger text (title 15 pt, body 11 pt).
-- Windows: the card lists up to the top 5 programs (was 3; 3 on a laptop-size screen, where the card must fit 90% of the height) for CPU, memory, each GPU and disk.
+- Windows: the hover card is now about half the screen: half the work area wide (600 DIP or more), up to 90% of its height, with 2 columns from 760 DIP wide (a 14" laptop included) and larger text (title 15 pt, body 11 pt).
+- Windows: the card lists the top 5 programs (was 3) for CPU, memory, each GPU and disk, on a laptop-size screen too (compact rows, the chart beside the meters, the GPUs in 1 list).
 - Windows: new Network list of the 5 programs with the most open connections, and each network adapter's download and upload speed.
 - Windows: new Temperature list of the 5 hottest sensors the PC exposes without admin rights (CPU, cores, GPU, drives with the hardware monitor).
 - Windows: per-core CPU bars and each drive's used space and busy time in the card.

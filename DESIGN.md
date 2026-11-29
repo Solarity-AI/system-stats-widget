@@ -21,22 +21,24 @@ capsule on the taskbar or the shared widget strip, and a card that opens on hove
 - **Card size (Windows):** 50% of the work area of the pill's monitor wide, at least 600 DIP and never wider than the
   work area less its margins. It is as tall as its content, up to 90% of the work area. The size is recomputed for the
   monitor and DPI the card opens on, and the card is kept on screen. GNOME and macOS keep their own card sizes.
-- **2 columns above 900 DIP wide:**
-  - Left: the live meters, the per-core CPU bars, each drive's used space and busy time, and each adapter's speeds.
+- **2 columns from 760 DIP wide** (the 14" laptop included):
+  - Left: the live meters, the per-core CPU bars, each drive's used space and busy time, and each adapter's speeds;
+    on a short card also the chart.
   - Right: the top-5 lists. Each has a heading that says what it ranks: "CPU · top programs", "Temperature · hottest
     sensors", "Network · programs by open connections".
-- **1 column below 900 DIP:** each meter has its list beside it.
+- **1 column below 760 DIP:** each meter has its list beside it; with no lists the meters span the card.
 - **Fitting the height:** when the card would pass 90% of the work area, it gives up detail in this order:
-  1. the big chart becomes the small chart;
-  2. lists go from 5 lines to 4, then 3;
-  3. the per-core bars are dropped;
-  4. the drives and adapters are dropped;
-  5. lists shrink further, then the chart goes.
+  1. the chart's frame shrinks from 132 to 90 DIP (never lower);
+  2. the card turns compact (meters 50, list lines 18 at 14 px, the per-core bars a 1-row strip, drives and adapters
+     1 line each) and the chart moves under the left column's meters;
+  3. the GPUs' lists merge into 1 ("GPU · top programs, all GPUs", each program at its busiest GPU);
+  4. the drives and adapters, then the per-core strip, are dropped;
+  5. only then do lists go under 5 lines, and last the chart goes.
 
-  On the laptop the card keeps 3 lines per list and the small chart. On the 27" Dell it shows everything.
+  On the laptop every list shows 5 (compact, the chart beside the meters). On the 27" Dell it shows everything, roomy.
 - **Honest labels:** Windows has no per-program network bytes without admin rights. The Network list therefore ranks
   programs by open connections and says so. The Disk list counts data read, which includes network downloads, and says so.
-- **Last 24 hours** (the card's bottom, full width): CPU, RAM, GPU and temperature (°C) on 1 shared 0–100 scale. It uses
+- **Last 24 hours** (the card's bottom, full width, or under the left column on a short card): CPU, RAM, GPU and temperature (°C) on 1 shared 0–100 scale. It uses
   the family's chart style: dotted gridlines at 25/50/75%, hours along the bottom, and peaks below.
 - **Alerts** are Windows notifications. While snoozed, the card has 1 line above the footer, e.g. "Alerts snoozed until
   tomorrow 08:00".
@@ -74,10 +76,10 @@ Colours live in `windows/src/Render.cs` (`Palette`, `Painter`), `linux/.../model
 - **Type (Segoe UI, sizes in DIP pixels):**
   - card title 20 px bold (15 pt);
   - section titles, list headings and values 16–20 px bold;
-  - body text, list lines and chart labels 15 px (11.25 pt).
+  - body text, list lines and chart labels 15 px (11.25 pt); compact list lines, drives and adapters 14 px (10.5 pt).
 
   The fonts are made once and kept.
-- **Spacing:** card padding 20, column gap 32, section gap 12, list line 21, meter 60.
+- **Spacing:** card padding 20, column gap 32, section gap 12 (compact 6), list line 21 (18), meter 60 (50).
 - **Radius tiers:** pill = full capsule, card 16, chart frame 8, bars = full.
 - **Elevation:** only the card has a shadow (the family's soft stacked shadow).
 - **Motion:** none.

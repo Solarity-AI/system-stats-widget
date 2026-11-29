@@ -33,6 +33,18 @@ namespace HwWidget
             GpuInfo i = new GpuInfo(); i.Name = "Intel(R) UHD Graphics"; i.Integrated = true; i.Percent = hot ? 40 : 3; i.MemUsedGB = 0.1;
             s.Gpus = new GpuInfo[] { g, i };
             s.GpuPercent = g.Percent; s.GpuName = g.Name; s.GpuTempC = g.TempC;
+            if (hot)   // a busy machine: every list full, both GPUs busy
+            {
+                s.TopCpu = new TopProc[] { new TopProc("Blender", 61), new TopProc("chrome", 14), new TopProc("MsMpEng", 8), new TopProc("Code", 6), new TopProc("Teams", 4) };
+                s.TopRam = new TopProc[] { new TopProc("Blender", 14.2 * 1073741824), new TopProc("chrome", 6.3 * 1073741824), new TopProc("Teams", 1.6 * 1073741824),
+                                           new TopProc("Code", 1.1 * 1073741824), new TopProc("MsMpEng", 520 * 1048576) };
+                s.TopRead = new TopProc[] { new TopProc("Blender", 310e6), new TopProc("OneDrive", 42e6), new TopProc("MsMpEng", 18e6), new TopProc("chrome", 2.4e6), new TopProc("System", 600e3) };
+                g.Top = new TopProc[] { new TopProc("Blender", 88), new TopProc("dwm", 5), new TopProc("chrome", 3), new TopProc("Teams", 1), new TopProc("Code", 1) };
+                i.Top = new TopProc[] { new TopProc("chrome", 22), new TopProc("dwm", 9), new TopProc("Teams", 4), new TopProc("explorer", 2), new TopProc("Code", 1) };
+                s.TopConn = new TopProc[] { new TopProc("chrome", 112), new TopProc("OneDrive", 41), new TopProc("Teams", 23), new TopProc("svchost", 14), new TopProc("Code", 3) };
+                s.Sensors = new TopProc[] { new TopProc("CPU · Package", 93), new TopProc("CPU · Core #5", 92), new TopProc("GPU · Quadro RTX 4000 Max-Q", 86),
+                                            new TopProc("ACPI zone CPUZ", 84), new TopProc("Drive · Samsung SSD 970", 61) };
+            }
             if (kind == "warm") { s.CpuTempC = 82; s.CpuPercent = 78; s.RamPercent = 83; s.GpuPercent = 88; g.Percent = 88; }
             if (kind == "top")
             {
