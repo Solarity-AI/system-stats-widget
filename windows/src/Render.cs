@@ -107,7 +107,7 @@ namespace HwWidget
                 p.Bg1 = Hex("#2A2A40"); p.Bg2 = Hex("#18182A");
                 p.Text = Hex("#F8FAFC"); p.SubText = Hex("#A5ABC3");
                 p.Track = Color.FromArgb(36, 255, 255, 255); p.Sep = Color.FromArgb(30, 255, 255, 255);
-                p.Warn = Hex("#FCD34D"); p.Crit = Hex("#FF8FA3");
+                p.Warn = Hex("#FCD34D"); p.Crit = Hex("#FCA5A5");
                 p.CardBg1 = Hex("#26263B"); p.CardBg2 = Hex("#15151F");
                 p.Shadow = Color.Black; p.BorderAlpha = 175; p.Edge = Color.FromArgb(70, 0, 0, 0);
             }
@@ -116,7 +116,7 @@ namespace HwWidget
                 p.Bg1 = Hex("#FFFFFF"); p.Bg2 = Hex("#EEF1F8");
                 p.Text = Hex("#111827"); p.SubText = Hex("#5B6478");
                 p.Track = Color.FromArgb(46, 17, 24, 39); p.Sep = Color.FromArgb(30, 17, 24, 39);
-                p.Warn = Hex("#92400E"); p.Crit = Hex("#BE123C");   // 4.5:1 or more on every light background
+                p.Warn = Hex("#92400E"); p.Crit = Hex("#B91C1C");   // 4.5:1 or more on every light background
                 p.CardBg1 = Hex("#FFFFFF"); p.CardBg2 = Hex("#F3F5FB");
                 p.Shadow = Hex("#1E293B"); p.BorderAlpha = 235; p.Edge = Color.FromArgb(34, 15, 23, 42);
             }
@@ -135,18 +135,18 @@ namespace HwWidget
     public static class Painter
     {
         public const float PillH = 34, PillPad = 8, CellW = 44, CompactCellW = 38;   // compact: the number and bar alone
-        public const float CardW = 300, CardMargin = 14;
 
         // Metric colours: bar gradient + label tint for dark and light taskbars.
-        internal static readonly Color CpuA = Palette.Hex("#38BDF8"), CpuB = Palette.Hex("#818CF8");
-        internal static readonly Color RamA = Palette.Hex("#C084FC"), RamB = Palette.Hex("#F472B6");
-        internal static readonly Color GpuA = Palette.Hex("#4ADE80"), GpuB = Palette.Hex("#2DD4BF");
+        internal static readonly Color CpuA = Palette.Hex("#38BDF8"), CpuB = Palette.Hex("#3B82F6");
+        internal static readonly Color RamA = Palette.Hex("#2DD4BF"), RamB = Palette.Hex("#14B8A6");
+        internal static readonly Color GpuA = Palette.Hex("#A3E635"), GpuB = Palette.Hex("#4ADE80");
         internal static readonly Color DskA = Palette.Hex("#FBBF24"), DskB = Palette.Hex("#F97316");
-        internal static readonly Color NetA = Palette.Hex("#60A5FA"), NetB = Palette.Hex("#A78BFA");
+        internal static readonly Color NetA = Palette.Hex("#A5B4FC"), NetB = Palette.Hex("#818CF8");
+        internal static readonly Color HotRed = Palette.Hex("#EF4444");   // the heat ramp's end: red, never rose or pink
 
         static readonly double[] RampT = { 35, 50, 65, 75, 85, 95 };
         static readonly Color[] RampC = { Palette.Hex("#22D3EE"), Palette.Hex("#34D399"), Palette.Hex("#A3E635"),
-                                          Palette.Hex("#FACC15"), Palette.Hex("#FB923C"), Palette.Hex("#F43F5E") };
+                                          Palette.Hex("#FACC15"), Palette.Hex("#FB923C"), Palette.Hex("#EF4444") };
 
         public static Color TempColor(double c)
         {
@@ -235,7 +235,7 @@ namespace HwWidget
             Cell c = new Cell();
             c.Label = label; c.Value = Fmt.Pct(v);
             c.Frac = double.IsNaN(v) ? double.NaN : v / 100.0;
-            c.Level = Fmt.Level(v, warn, crit); c.Bar1 = BarTone(c.Level == 2 ? Palette.Hex("#F59E0B") : a, p); c.Bar2 = BarTone(c.Level == 2 ? Palette.Hex("#F43F5E") : c.Level == 1 ? Palette.Hex("#F59E0B") : b, p);
+            c.Level = Fmt.Level(v, warn, crit); c.Bar1 = BarTone(c.Level == 2 ? Palette.Hex("#F59E0B") : a, p); c.Bar2 = BarTone(c.Level == 2 ? HotRed : c.Level == 1 ? Palette.Hex("#F59E0B") : b, p);
             c.LabelColor = LabelTint(Lerp(a, b, 0.4), p);
             c.ValueColor = ValueColor(c.Level, p);
             return c;
@@ -343,8 +343,8 @@ namespace HwWidget
         {
             LinearGradientBrush bb = new LinearGradientBrush(new RectangleF(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2), Color.Black, Color.White, 0f);
             ColorBlend cb = new ColorBlend(7);
-            cb.Colors = new Color[] { Alpha(Palette.Hex("#22D3EE"), alpha), Alpha(Palette.Hex("#60A5FA"), alpha), Alpha(Palette.Hex("#A78BFA"), alpha), Alpha(Palette.Hex("#F472B6"), alpha),
-                                      Alpha(Palette.Hex("#FB923C"), alpha), Alpha(Palette.Hex("#FACC15"), alpha), Alpha(Palette.Hex("#34D399"), alpha) };
+            cb.Colors = new Color[] { Alpha(Palette.Hex("#22D3EE"), alpha), Alpha(Palette.Hex("#38BDF8"), alpha), Alpha(Palette.Hex("#2DD4BF"), alpha), Alpha(Palette.Hex("#34D399"), alpha),
+                                      Alpha(Palette.Hex("#A3E635"), alpha), Alpha(Palette.Hex("#FACC15"), alpha), Alpha(Palette.Hex("#FB923C"), alpha) };
             cb.Positions = new float[] { 0f, 0.17f, 0.34f, 0.5f, 0.67f, 0.84f, 1f };
             bb.InterpolationColors = cb;
             return bb;
@@ -421,27 +421,110 @@ namespace HwWidget
         }
 
         // ------------------------------------------------------------------ the hover card
+        // About half the screen: 50% of the work area's width (600 DIP or more, never past the work area), as tall as its
+        // content up to 90% of the work area's height. 2 columns over 900 DIP wide (live meters, per-core CPU, drives and
+        // adapters on the left; the top-5 lists on the right), 1 column below (each list beside its meter).
+        public const float CardMinW = 600, CardMargin = 14, TwoColumnsOver = 900, CardMaxHFrac = 0.9f;
+        public const float DefaultWorkW = 1536, DefaultWorkH = 912;   // the 14" laptop's work area, when none is given
+        public const float Pad = 20, ColGap = 32, HeadH = 54, FootH = 34, NoteH = 24;
+        public const float MeterH = 60, SectionGap = 12, LineH = 21, ListTitleH = 26, ListGap = 12, CoresH = 60, DriveH = 31, AdapterH = 23;
+        public const float TrendBigH = 226, TrendSmallH = 168;
+        // Font tiers in DIP pixels: title 20 (15 pt), section 16 (12 pt), value 20, body 15 (11.25 pt).
+        const float TitlePx = 20, SectionPx = 16, ValuePx = 20, BodyPx = 15;
+
+        internal sealed class Detail { public string Label = "", Value = ""; public double Frac = double.NaN; public Color A, B; }
+
         internal sealed class Row
         {
             public string Title, Sub, Value; public double Frac; public Color A, B, ValueColor, Dot;
-            public List<string[]> Top = new List<string[]>();   // busiest processes: { name, value }
+            public List<string[]> Top = new List<string[]>();   // the list: { name, value }, biggest first
+            public List<double> TopVal = new List<double>();    // the list's numbers, for its small bars
+            public string ListTitle = "", ListSaid = "top";     // the list's heading (2 columns) and what a screen reader calls it
+            public double[] Cores;                              // CPU: per-core bars
+            public List<Detail> Details = new List<Detail>();   // Disk: drives; Network: adapters
         }
 
-        public const float RowH = 46, TopLineH = 15, TopPad = 3;
-        internal static float RowHeight(Row r) { return RowH + (r.Top.Count > 0 ? r.Top.Count * TopLineH + TopPad : 0); }
+        // The card's size and how much of each list fits (pure, unit-tested).
+        internal sealed class CardLayout
+        {
+            public float W, H, MaxH; public int Columns, ListCap; public bool Cores, Details; public int Trend;   // 0 none, 1 small, 2 big
+        }
+
+        public static float CardWidth(float workW)
+        {
+            float w = Math.Max(CardMinW, workW * 0.5f);
+            return Math.Max(200, Math.Min(w, workW - 2 * (CardMargin + 6)));
+        }
+
+        // Most detail first; each step gives up a little until the card fits 90% of the work area's height.
+        static readonly int[][] FitSteps = {   // list lines, per-core bars, drives and adapters, chart (2 big, 1 small)
+            new int[] { 5, 1, 1, 2 }, new int[] { 5, 1, 1, 1 }, new int[] { 4, 1, 1, 1 }, new int[] { 3, 1, 1, 1 }, new int[] { 3, 0, 1, 1 }, new int[] { 3, 0, 0, 1 },
+            new int[] { 2, 0, 0, 1 }, new int[] { 1, 0, 0, 1 }, new int[] { 1, 0, 0, 0 }, new int[] { 0, 0, 0, 0 } };
+
+        internal static CardLayout Layout(List<Row> rows, bool trend, bool note, float workW, float workH)
+        {
+            CardLayout best = null;
+            foreach (int[] st in FitSteps)
+            {
+                CardLayout l = new CardLayout();
+                l.W = CardWidth(workW); l.MaxH = workH * CardMaxHFrac; l.Columns = l.W > TwoColumnsOver ? 2 : 1;
+                l.ListCap = st[0]; l.Cores = st[1] == 1; l.Details = st[2] == 1; l.Trend = trend ? st[3] : 0;
+                l.H = Height(rows, l, note);
+                best = l;
+                if (l.H <= l.MaxH) break;
+            }
+            return best;
+        }
+
+        internal static float LeftH(Row r, CardLayout l)
+        {
+            float h = MeterH;
+            if (l.Cores && r.Cores != null && r.Cores.Length > 0) h += CoresH;
+            if (l.Details) foreach (Detail d in r.Details) h += double.IsNaN(d.Frac) ? AdapterH : DriveH;
+            return h;
+        }
+
+        internal static int Lines(Row r, CardLayout l) { return Math.Min(l.ListCap, r.Top.Count); }
+
+        static float Height(List<Row> rows, CardLayout l, bool note)
+        {
+            float body = 0;
+            if (l.Columns == 2)
+            {
+                float left = 0, right = 0;
+                foreach (Row r in rows)
+                {
+                    left += LeftH(r, l) + SectionGap;
+                    int n = Lines(r, l);
+                    if (n > 0) right += ListTitleH + n * LineH + ListGap;
+                }
+                body = Math.Max(left, right);
+            }
+            else
+                foreach (Row r in rows) body += Math.Max(LeftH(r, l), Lines(r, l) * LineH + 4) + SectionGap;
+            float trendH = l.Trend == 2 ? TrendBigH : l.Trend == 1 ? TrendSmallH : 0;
+            return HeadH + body + trendH + (note ? NoteH : 0) + FootH;
+        }
 
         static void AddTop(Row r, TopProc[] top, Func<double, string> fmt)
         {
             if (top == null) return;
-            foreach (TopProc t in top) r.Top.Add(new string[] { t.Name, fmt(t.Value) });
+            foreach (TopProc t in top) { r.Top.Add(new string[] { t.Name, fmt(t.Value) }); r.TopVal.Add(t.Value); }
         }
 
         // Busy rows turn their bar amber (warm) or amber-to-red (critical), matching the pill.
         static void Heat(Row r, int level)
         {
-            if (level == 2) { r.A = Palette.Hex("#F59E0B"); r.B = Palette.Hex("#F43F5E"); }
+            if (level == 2) { r.A = Palette.Hex("#F59E0B"); r.B = HotRed; }
             else if (level == 1) r.B = Palette.Hex("#F59E0B");
         }
+
+        internal static string ShortGpu(string name)
+        {
+            return (name ?? "").Replace("NVIDIA ", "").Replace("(R)", "").Replace("(TM)", "").Replace(" with Max-Q Design", " Max-Q");
+        }
+
+        internal static string Connections(double n) { return n.ToString("0", Fmt.Inv) + (Math.Round(n) == 1 ? " connection" : " connections"); }
 
         // What a screen reader announces for the card, row by row in the pill's wording style:
         // "Temperature 61°C (CPU, ACPI thermal zone CPUZ), CPU 23% (...), ..., Network 178 KB/s download (21 KB/s upload)".
@@ -457,7 +540,7 @@ namespace HwWidget
                 {
                     List<string> top = new List<string>();
                     foreach (string[] t in r.Top) top.Add(t[0] + " " + t[1]);
-                    said += ", top: " + string.Join(", ", top.ToArray());
+                    said += ", " + r.ListSaid + ": " + string.Join(", ", top.ToArray());
                 }
                 parts.Add(said.Replace(Fmt.Dash, "unknown"));
             }
@@ -476,17 +559,22 @@ namespace HwWidget
             r.A = TempColor(35); r.B = TempColor(s.CpuTempC); r.Dot = r.B;
             int tl = Fmt.TempLevel(s.CpuTempC, f);
             r.ValueColor = tl > 0 ? ValueColor(tl, p) : (p.Dark ? Lighten(r.B, 0.35) : Darken(r.B, 0.5));
+            r.ListTitle = "Temperature · hottest sensors"; r.ListSaid = "hottest";
+            AddTop(r, s.Sensors, delegate(double c) { return Fmt.TempLong(c, f); });
             rows.Add(r);
 
             r = new Row(); r.Title = "CPU"; r.Sub = s.CpuName; r.Value = Fmt.Pct(s.CpuPercent);
             r.Frac = s.CpuPercent / 100; r.A = CpuA; r.B = CpuB; r.ValueColor = ValueColor(Fmt.Level(s.CpuPercent, 75, 90), p); Heat(r, Fmt.Level(s.CpuPercent, 75, 90));
+            r.ListTitle = "CPU · top programs";
             AddTop(r, s.TopCpu, Fmt.Pct);
+            r.Cores = s.CorePercent;
             rows.Add(r);
 
             r = new Row(); r.Title = "Memory";
             r.Sub = double.IsNaN(s.RamUsedGB) ? "Usage unavailable" : Fmt.GB(s.RamUsedGB).Replace(" GB", "") + " of " + Fmt.GB(s.RamTotalGB) + " in use";
             r.Value = Fmt.Pct(s.RamPercent); r.Frac = s.RamPercent / 100; r.A = RamA; r.B = RamB;
             r.ValueColor = ValueColor(Fmt.Level(s.RamPercent, 80, 90), p); Heat(r, Fmt.Level(s.RamPercent, 80, 90));
+            r.ListTitle = "Memory · top programs";
             AddTop(r, s.TopRam, Fmt.Bytes);
             rows.Add(r);
 
@@ -494,13 +582,13 @@ namespace HwWidget
             {
                 r = new Row(); r.Title = s.Gpus.Length > 1 ? (gi.Integrated ? "GPU (integrated)" : "GPU") : "GPU";
                 List<string> parts = new List<string>();
-                
                 if (!double.IsNaN(gi.TempC)) parts.Add(Fmt.TempLong(gi.TempC, f));
                 if (!double.IsNaN(gi.MemUsedGB) && !gi.Integrated) parts.Add(Fmt.GB(gi.MemUsedGB) + " VRAM");
-                parts.Add(gi.Name.Replace("NVIDIA ", "").Replace("(R)", "").Replace("(TM)", "").Replace(" with Max-Q Design", " Max-Q"));
+                parts.Add(ShortGpu(gi.Name));
                 r.Sub = string.Join(" · ", parts.ToArray());
                 r.Value = Fmt.Pct(gi.Percent); r.Frac = gi.Percent / 100; r.A = GpuA; r.B = GpuB;
                 r.ValueColor = ValueColor(Fmt.Level(gi.Percent, 85, 95), p); Heat(r, Fmt.Level(gi.Percent, 85, 95));
+                r.ListTitle = r.Title + " · top programs";
                 AddTop(r, gi.Top, Fmt.Pct);
                 rows.Add(r);
             }
@@ -509,167 +597,301 @@ namespace HwWidget
             // which counts disk reads and network downloads together, so it sits under Disk and says so.
             bool reads = s.TopRead != null && s.TopRead.Length > 0;
             r = new Row(); r.Title = "Disk"; r.Sub = reads ? "Busiest drive · apps by data read, incl. network" : "Busiest drive, active time"; r.Value = Fmt.Pct(s.DiskPercent);
+            r.ListTitle = "Disk · apps by data read, incl. network";
             AddTop(r, s.TopRead, Fmt.Rate);
             r.Frac = s.DiskPercent / 100; r.A = DskA; r.B = DskB; r.ValueColor = ValueColor(Fmt.Level(s.DiskPercent, 80, 95), p); Heat(r, Fmt.Level(s.DiskPercent, 80, 95));
+            if (s.Drives != null)
+                foreach (DriveUse d in s.Drives)
+                {
+                    Detail dd = new Detail();
+                    dd.Label = d.Name + (string.IsNullOrEmpty(d.Label) ? "" : " " + d.Label);
+                    dd.Value = Fmt.GB(d.UsedGB).Replace(" GB", "") + " of " + Fmt.GB(d.TotalGB) + " used" + (double.IsNaN(d.BusyPercent) ? "" : " · " + Fmt.Pct(d.BusyPercent) + " busy");
+                    dd.Frac = d.TotalGB > 0 ? d.UsedGB / d.TotalGB : double.NaN;
+                    if (double.IsNaN(dd.Frac)) dd.Frac = 0;
+                    dd.A = DskA; dd.B = dd.Frac >= 0.9 ? HotRed : DskB;
+                    r.Details.Add(dd);
+                }
             rows.Add(r);
 
-            r = new Row(); r.Title = "Network"; r.Sub = "↑ " + Fmt.Rate(s.NetUpBps) + " upload";
+            // Per-program bytes need admin rights; open connections don't, so the list ranks programs by those and says so.
+            bool conns = s.TopConn != null && s.TopConn.Length > 0;
+            r = new Row(); r.Title = "Network"; r.Sub = "↑ " + Fmt.Rate(s.NetUpBps) + " upload" + (conns ? " · apps by open connections" : "");
             r.Value = "↓ " + Fmt.Rate(s.NetDownBps);
             r.Frac = NetFrac(s.NetDownBps);   // log scale to 1 Gbit/s
             r.A = NetA; r.B = NetB; r.ValueColor = p.Text;
+            r.ListTitle = "Network · programs by open connections"; r.ListSaid = "by connections";
+            AddTop(r, s.TopConn, Connections);
+            if (s.Adapters != null)
+                foreach (NetAdapter a in s.Adapters)
+                {
+                    Detail dd = new Detail();
+                    dd.Label = a.Name; dd.Value = "↓ " + Fmt.Rate(a.DownBps) + "   ↑ " + Fmt.Rate(a.UpBps);
+                    r.Details.Add(dd);
+                }
             rows.Add(r);
             return rows;
         }
 
         public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned) { return Card(s, fahrenheit, p, scale, pinned, null, null); }
         public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned, string note) { return Card(s, fahrenheit, p, scale, pinned, note, null); }
+        public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned, string note, TrendView trend)
+        {
+            return Card(s, fahrenheit, p, scale, pinned, note, trend, DefaultWorkW, DefaultWorkH);
+        }
 
-        public const float NoteH = 18, TrendH = 92;
         internal static readonly Color TrendTemp = Palette.Hex("#FB923C");
 
         // The chart shows once 2 or more 5-minute averages exist.
         public static bool HasTrend(TrendView t) { return t != null && t.Points.Count >= 2; }
 
-        // "Peak 87% CPU · 74°C" over the last 24 hours, and "15-day peak 98% CPU · 88°C" once more than 1 day is kept.
-        internal static string TrendPeak(TrendView t, bool f) { return "Peak " + Fmt.Pct(t.PeakCpu) + " CPU · " + Fmt.TempLong(t.PeakTemp, f); }
+        // "Peak 87% CPU · 74% RAM · 40% GPU · 74°C" over the last 24 hours, and the same over 15 days once more than 1 day is kept.
+        internal static string TrendPeak(TrendView t, bool f) { return "Peak " + Peaks(t.PeakCpu, t.PeakRam, t.PeakGpu, t.PeakTemp, f); }
         internal static string TrendLongPeak(TrendView t, bool f)
         {
             if (t.Days < 2) return "";
             return t.Days.ToString(CultureInfo.InvariantCulture) + "-day peak " + Fmt.Pct(t.LongPeakCpu) + " CPU · " + Fmt.TempLong(t.LongPeakTemp, f);
         }
 
-        // The card's "Last 24 hours" section: CPU % and temperature °C on 1 shared 0-100 scale, like the usage
-        // widgets' week chart (title and legend above, a framed chart, labels below).
-        static void DrawTrend(Graphics g, float x, float y, float w, TrendView t, bool f, Palette p, Font tf, Font ff)
+        static string Peaks(double cpu, double ram, double gpu, double temp, bool f)
         {
-            Text(g, "Last 24 hours", tf, p.Text, new RectangleF(x, y + 6, 150, 18), StringAlignment.Near);
-            StringFormat gt = StringFormat.GenericTypographic;
+            string s = Fmt.Pct(cpu) + " CPU";
+            if (!double.IsNaN(ram)) s += " · " + Fmt.Pct(ram) + " RAM";
+            if (!double.IsNaN(gpu)) s += " · " + Fmt.Pct(gpu) + " GPU";
+            return s + " · " + Fmt.TempLong(temp, f);
+        }
+
+        internal static readonly string[] TrendNames = { "CPU", "temperature", "RAM", "GPU" };
+        internal static Color TrendColor(int series) { return series == 0 ? CpuA : series == 1 ? TrendTemp : series == 2 ? RamA : GpuA; }
+
+        // The card's "Last 24 hours" section: CPU %, memory %, GPU % and temperature °C on 1 shared 0-100 scale, like the
+        // usage widgets' week chart (title and legend above, a framed chart with 25/50/75 gridlines, hours and peaks below).
+        static void DrawTrend(Graphics g, float x, float y, float w, TrendView t, bool f, Palette p, bool big)
+        {
+            Font sf = F(SectionPx, FontStyle.Bold), bf = F(BodyPx, FontStyle.Regular);
+            Text(g, "Last 24 hours", sf, p.Text, new RectangleF(x, y + 2, 200, 24), StringAlignment.Near);
+            int[] legend = { 1, 3, 2, 0 };   // drawn right to left: temperature, GPU, RAM, CPU
             float lx = x + w;
-            string[] words = { "temperature", "CPU" };
-            Color[] colors = { TrendTemp, CpuA };
-            for (int i = 0; i < 2; i++)
+            foreach (int k in legend)
             {
-                float ww = g.MeasureString(words[i], ff, PointF.Empty, gt).Width;
+                if (k != 1 && !HasSeries(t, k)) continue;
+                float ww = g.MeasureString(TrendNames[k], bf).Width;
                 lx -= ww;
-                Text(g, words[i], ff, p.SubText, new RectangleF(lx, y + 7, ww + 2, 16), StringAlignment.Near);
-                float sw = 14; lx -= sw + 4;
-                using (Pen lp = new Pen(colors[i], 2f)) g.DrawLine(lp, lx, y + 15.5f, lx + sw, y + 15.5f);
-                lx -= 10;
+                Text(g, TrendNames[k], bf, p.SubText, new RectangleF(lx, y + 3, ww + 2, 22), StringAlignment.Near);
+                float sw = 16; lx -= sw + 6;
+                using (Pen lp = new Pen(TrendColor(k), 2.6f)) g.DrawLine(lp, lx, y + 14.5f, lx + sw, y + 14.5f);
+                lx -= 16;
             }
-            RectangleF fr = new RectangleF(x, y + 28, w, 44);
-            using (GraphicsPath fp = Round(fr, 6))
+            float ph = big ? 132 : 76;
+            RectangleF fr = new RectangleF(x, y + 32, w, ph);
+            using (GraphicsPath fp = Round(fr, 8))
             {
-                using (SolidBrush fb = new SolidBrush(p.Dark ? Color.FromArgb(14, 255, 255, 255) : Color.FromArgb(12, 30, 41, 59))) g.FillPath(fb, fp);
+                using (SolidBrush fb = new SolidBrush(p.Dark ? Color.FromArgb(16, 255, 255, 255) : Color.FromArgb(12, 30, 41, 59))) g.FillPath(fb, fp);
                 using (Pen fe = new Pen(p.Sep, 1f)) g.DrawPath(fe, fp);
             }
-            using (Pen mid = new Pen(Alpha(p.Sep, p.Sep.A / 2), 1f))
+            RectangleF plot = new RectangleF(fr.X + 4, fr.Y + 6, fr.Width - 8, fr.Height - 12);
+            using (Pen grid = new Pen(Alpha(p.Sep, p.Sep.A * 2 / 3), 1f))
             {
-                mid.DashStyle = DashStyle.Dash;
-                g.DrawLine(mid, fr.X + 4, fr.Y + fr.Height / 2, fr.Right - 4, fr.Y + fr.Height / 2);
+                grid.DashStyle = DashStyle.Dot;
+                for (int q = 1; q <= 3; q++) { float gy = plot.Bottom - plot.Height * q / 4; g.DrawLine(grid, fr.X + 4, gy, fr.Right - 4, gy); }
+                for (int q = 1; q <= 3; q++) { float gx = plot.X + plot.Width * q / 4; g.DrawLine(grid, gx, fr.Y + 4, gx, fr.Bottom - 4); }
             }
-            RectangleF plot = new RectangleF(fr.X + 3, fr.Y + 4, fr.Width - 6, fr.Height - 8);
             double span = Math.Max(1, t.ToMin - t.FromMin);
             g.SetClip(fr);
-            for (int k = 0; k < 2; k++)
+            foreach (int k in new int[] { 1, 3, 2, 0 })   // the temperature first, CPU last on top
             {
-                bool temp = k == 0;   // the temperature first, so the CPU line is drawn on top
-                using (Pen lp = new Pen(temp ? TrendTemp : CpuA, temp ? 1.6f : 1.8f))
+                using (Pen lp = new Pen(TrendColor(k), k == 0 ? 2.2f : 1.8f))
                 {
                     lp.LineJoin = LineJoin.Round;
-                    foreach (List<TrendPoint> run in TrendHistory.Runs(t.Points, temp))
+                    foreach (List<TrendPoint> run in TrendHistory.Runs(t.Points, k))
                     {
                         PointF[] pts = new PointF[run.Count];
                         for (int i = 0; i < run.Count; i++)
                         {
-                            double v = Math.Max(0, Math.Min(100, temp ? run[i].Temp : run[i].Cpu));
+                            double v = Math.Max(0, Math.Min(100, run[i].Value(k)));
                             float px = plot.X + (float)((run[i].Min + TrendHistory.BucketMin / 2.0 - t.FromMin) / span) * plot.Width;
                             pts[i] = new PointF(Math.Max(plot.X, Math.Min(plot.Right, px)), plot.Bottom - (float)(v / 100) * plot.Height);
                         }
-                        if (pts.Length == 1) using (SolidBrush db = new SolidBrush(lp.Color)) g.FillEllipse(db, pts[0].X - 1.5f, pts[0].Y - 1.5f, 3, 3);
+                        if (pts.Length == 1) using (SolidBrush db = new SolidBrush(lp.Color)) g.FillEllipse(db, pts[0].X - 2, pts[0].Y - 2, 4, 4);
                         else g.DrawLines(lp, pts);
                     }
                 }
             }
             g.ResetClip();
-            Text(g, TrendPeak(t, f), ff, p.SubText, new RectangleF(x, y + 74, w * 0.55f, 15), StringAlignment.Near);
-            Text(g, TrendLongPeak(t, f), ff, p.SubText, new RectangleF(x + w * 0.45f, y + 74, w * 0.55f, 15), StringAlignment.Far);
+            float ay = fr.Bottom + 2;
+            string[] hours = { "24 h ago", "18 h", "12 h", "6 h", "now" };
+            for (int q = 0; q < 5; q++)
+            {
+                float cx = plot.X + plot.Width * q / 4;
+                StringAlignment al = q == 0 ? StringAlignment.Near : q == 4 ? StringAlignment.Far : StringAlignment.Center;
+                RectangleF hr = q == 0 ? new RectangleF(fr.X, ay, 120, 20) : q == 4 ? new RectangleF(fr.Right - 120, ay, 120, 20) : new RectangleF(cx - 60, ay, 120, 20);
+                Text(g, hours[q], bf, p.SubText, hr, al);
+            }
+            float py = ay + 22;
+            Text(g, TrendPeak(t, f), bf, p.SubText, new RectangleF(x, py, w * 0.58f, 22), StringAlignment.Near);
+            Text(g, TrendLongPeak(t, f), bf, p.SubText, new RectangleF(x + w * 0.58f, py, w * 0.42f, 22), StringAlignment.Far);
+        }
+
+        static bool HasSeries(TrendView t, int k) { foreach (TrendPoint q in t.Points) if (!double.IsNaN(q.Value(k))) return true; return false; }
+
+        // A live meter: dot, title, value on the right, sub text, bar.
+        static void DrawMeter(Graphics g, Row r, float x, float y, float w, Palette p)
+        {
+            Font tf = F(SectionPx, FontStyle.Bold), vf = F(ValuePx, FontStyle.Bold), bf = F(BodyPx, FontStyle.Regular);
+            if (r.Dot.A > 0) using (SolidBrush sd = new SolidBrush(r.Dot)) g.FillEllipse(sd, x, y + 8, 11, 11);
+            else using (LinearGradientBrush ib = new LinearGradientBrush(new RectangleF(x, y + 7, 12, 12), r.A, r.B, 45f))
+                g.FillEllipse(ib, x, y + 8, 11, 11);
+            float valueW = g.MeasureString(r.Value, vf).Width;
+            Text(g, r.Value, vf, r.Value == Fmt.Dash ? p.SubText : r.ValueColor, new RectangleF(x + w - Math.Min(w * 0.6f, valueW + 8), y, Math.Min(w * 0.6f, valueW + 8), 26), StringAlignment.Far);
+            Text(g, r.Title, tf, p.Text, new RectangleF(x + 20, y + 2, w - 20 - valueW - 8, 24), StringAlignment.Near);
+            Text(g, r.Sub ?? "", bf, p.SubText, new RectangleF(x + 20, y + 27, w - 20, 21), StringAlignment.Near);
+            Bar(g, new RectangleF(x + 20, y + 50, w - 20, 5), r.Frac, r.A, r.B, p);
+        }
+
+        // Per-core CPU: 1 thin column per logical core, with the busiest named above.
+        static void DrawCores(Graphics g, double[] cores, float x, float y, float w, Palette p)
+        {
+            Font bf = F(BodyPx, FontStyle.Regular);
+            double max = 0; foreach (double c in cores) max = Math.Max(max, c);
+            Text(g, cores.Length + " logical cores · busiest " + Fmt.Pct(max), bf, p.SubText, new RectangleF(x, y + 2, w, 21), StringAlignment.Near);
+            float gap = cores.Length > 48 ? 1 : 2, bh = 28, by = y + 26;
+            float bw = Math.Max(1, (w - gap * (cores.Length - 1)) / cores.Length);
+            using (SolidBrush tb = new SolidBrush(p.Track))
+                for (int i = 0; i < cores.Length; i++)
+                {
+                    RectangleF cr = new RectangleF(x + i * (bw + gap), by, bw, bh);
+                    g.FillRectangle(tb, cr);
+                    float fh = (float)(bh * Math.Max(0.04, cores[i] / 100));
+                    RectangleF fr = new RectangleF(cr.X, cr.Bottom - fh, bw, fh);
+                    int lvl = Fmt.Level(cores[i], 75, 90);
+                    Color top = lvl == 2 ? HotRed : lvl == 1 ? Palette.Hex("#F59E0B") : CpuB;
+                    using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(cr.X, by - 1, bw, bh + 2), top, CpuA, 90f)) g.FillRectangle(lb, fr);
+                }
+        }
+
+        static void DrawDetail(Graphics g, Detail d, float x, float y, float w, Palette p)
+        {
+            Font bf = F(BodyPx, FontStyle.Regular);
+            float vw = Math.Min(w * 0.62f, g.MeasureString(d.Value, bf).Width + 6);
+            Text(g, d.Value, bf, p.SubText, new RectangleF(x + w - vw, y + 1, vw, 21), StringAlignment.Far);
+            Text(g, d.Label, bf, p.Text, new RectangleF(x, y + 1, w - vw - 8, 21), StringAlignment.Near);
+            if (!double.IsNaN(d.Frac)) Bar(g, new RectangleF(x, y + 23, w, 4), d.Frac, d.A, d.B, p);
+        }
+
+        // A section's meter, then (when shown) its per-core bars and its drives or adapters; returns the height used.
+        static float DrawLeft(Graphics g, Row r, CardLayout l, float x, float y, float w, Palette p)
+        {
+            DrawMeter(g, r, x, y, w, p);
+            float h = MeterH;
+            if (l.Cores && r.Cores != null && r.Cores.Length > 0) { DrawCores(g, r.Cores, x + 20, y + h, w - 20, p); h += CoresH; }
+            if (l.Details)
+                foreach (Detail d in r.Details) { DrawDetail(g, d, x + 20, y + h, w - 20, p); h += double.IsNaN(d.Frac) ? AdapterH : DriveH; }
+            return h;
+        }
+
+        // A list's lines: an accent dot, the name, the value on the right and a faint bar for its share of the biggest.
+        static void DrawLines(Graphics g, Row r, int n, float x, float y, float w, Palette p)
+        {
+            Font bf = F(BodyPx, FontStyle.Regular), vb = F(BodyPx, FontStyle.Bold);
+            double max = 0; for (int i = 0; i < n; i++) max = Math.Max(max, r.TopVal[i]);
+            Color accent = Lerp(r.A, r.B, 0.5);
+            for (int i = 0; i < n; i++)
+            {
+                string[] t = r.Top[i];
+                float ly = y + i * LineH;
+                float frac = max > 0 ? (float)(r.TopVal[i] / max) : 0;
+                using (SolidBrush sb = new SolidBrush(Alpha(accent, p.Dark ? 34 : 40))) g.FillRectangle(sb, x + 14, ly + LineH - 3, (w - 14) * frac, 2);
+                using (SolidBrush db = new SolidBrush(accent)) g.FillEllipse(db, x + 1, ly + 7, 7, 7);
+                float tvW = g.MeasureString(t[1], vb).Width;
+                Text(g, t[1], vb, p.Text, new RectangleF(x + w - tvW - 4, ly, tvW + 4, LineH - 2), StringAlignment.Far);
+                Text(g, t[0], bf, p.SubText, new RectangleF(x + 14, ly, w - 14 - tvW - 10, LineH - 2), StringAlignment.Near);
+            }
         }
 
         // note: a line above the footer, e.g. "Alerts snoozed until tomorrow 08:00"; null = none.
         // trend: the "Last 24 hours" chart above the note; null or under 2 points = none.
-        public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned, string note, TrendView trend)
+        // workW, workH: the work area of the pill's monitor in DIP.
+        public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned, string note, TrendView trend, float workW, float workH)
         {
             List<Row> rows = CardRows(s, fahrenheit, p);
-            const float HeadH = 40, FootH = 28, M = CardMargin;
-            float rowsH = 0;
-            foreach (Row r0 in rows) rowsH += RowHeight(r0);
-            float noteH = string.IsNullOrEmpty(note) ? 0 : NoteH;
-            float trendH = HasTrend(trend) ? TrendH : 0;
-            float W = CardW + M * 2, H = HeadH + rowsH + trendH + noteH + FootH + M * 2;
+            F(TitlePx, FontStyle.Bold); F(SectionPx, FontStyle.Bold); F(ValuePx, FontStyle.Bold); F(BodyPx, FontStyle.Regular); F(BodyPx, FontStyle.Bold);   // every tier on the first frame
+            CardLayout l = Layout(rows, HasTrend(trend), !string.IsNullOrEmpty(note), workW, workH);
+            const float M = CardMargin;
+            float W = l.W + M * 2, H = l.H + M * 2;
             Bitmap bmp = new Bitmap((int)Math.Ceiling(W * scale), (int)Math.Ceiling(H * scale), PixelFormat.Format32bppArgb);
             using (Graphics g = Prep(bmp, scale))
             {
-                RectangleF card = new RectangleF(M, M, CardW, H - M * 2);
-                // shadow: stacked translucent rounded rects
+                RectangleF card = new RectangleF(M, M, l.W, l.H);
+                // shadow: stacked translucent rounded rects, blended only around the card (its middle is painted over anyway)
+                g.SetClip(RectangleF.Inflate(card, -18, -18), CombineMode.Exclude);
                 for (int i = 10; i >= 1; i--)
                 {
                     RectangleF sr = new RectangleF(card.X - i + 0.5f, card.Y - i + 3, card.Width + i * 2 - 1, card.Height + i * 2 - 3);
-                    using (GraphicsPath sp = Round(sr, 14 + i))
+                    using (GraphicsPath sp = Round(sr, 16 + i))
                     using (SolidBrush sb = new SolidBrush(Alpha(p.Shadow, (p.Dark ? 14 : 22) - (int)(i * (p.Dark ? 0.9 : 1.6)))))
                         g.FillPath(sb, sp);
                 }
-                using (GraphicsPath cp = Round(card, 14))
+                g.ResetClip();
+                using (GraphicsPath cp = Round(card, 16))
                 {
                     using (LinearGradientBrush bg = new LinearGradientBrush(card, p.CardBg1, p.CardBg2, 90f)) g.FillPath(bg, cp);
                     using (Pen edge = new Pen(p.Edge, 2.2f)) g.DrawPath(edge, cp);
                     using (LinearGradientBrush bb = Rainbow(card, p.Dark ? 160 : 200))
-                    using (Pen pen = new Pen(bb, 1.3f)) g.DrawPath(pen, cp);
+                    using (Pen pen = new Pen(bb, 1.4f)) g.DrawPath(pen, cp);
                 }
 
-                float x = card.X + 16, w = card.Width - 32, y = card.Y + 10;
-                Font hf = F(14f, FontStyle.Bold), tf = F(12.5f, FontStyle.Bold), sf = F(11f, FontStyle.Regular),
-                     vf = F(15f, FontStyle.Bold), ff = F(10.5f, FontStyle.Regular);   // kept by F, never disposed here
+                float x = card.X + Pad, w = card.Width - Pad * 2, y = card.Y + 14;
+                Font hf = F(TitlePx, FontStyle.Bold), bf = F(BodyPx, FontStyle.Regular);   // kept by F, never disposed here
+                // header: logo dot + title + pin state
+                using (LinearGradientBrush db = new LinearGradientBrush(new RectangleF(x, y + 7, 15, 15), Palette.Hex("#22D3EE"), Palette.Hex("#34D399"), 45f))
+                    g.FillEllipse(db, x, y + 7, 15, 15);
+                Text(g, "Hardware", hf, p.Text, new RectangleF(x + 24, y, 240, 28), StringAlignment.Near);
+                Text(g, pinned ? "Pinned" : "Live", bf, pinned ? PinnedColor(p) : p.SubText, new RectangleF(x + w - 160, y + 2, 160, 26), StringAlignment.Far);
+                y = card.Y + HeadH;
+
+                using (Pen sep = new Pen(p.Sep, 1f))
                 {
-                    // header: rainbow dot + title + pin state
-                    using (LinearGradientBrush db = new LinearGradientBrush(new RectangleF(x, y + 9, 12, 12), Palette.Hex("#22D3EE"), Palette.Hex("#F472B6"), 45f))
-                        g.FillEllipse(db, x, y + 9, 12, 12);
-                    Text(g, "Hardware", hf, p.Text, new RectangleF(x + 20, y + 3, 150, 24), StringAlignment.Near);
-                    Text(g, pinned ? "Pinned" : "Live", ff, pinned ? PinnedColor(p) : p.SubText, new RectangleF(x + w - 120, y + 3, 120, 24), StringAlignment.Far);
-                    y = card.Y + HeadH;
-
-                    foreach (Row r in rows)
+                    if (l.Columns == 2)
                     {
-                        if (r.Dot.A > 0) using (SolidBrush sd = new SolidBrush(r.Dot)) g.FillEllipse(sd, x, y + 8, 9, 9);
-                        else using (LinearGradientBrush ib = new LinearGradientBrush(new RectangleF(x, y + 7, 10, 10), r.A, r.B, 45f))
-                            g.FillEllipse(ib, x, y + 8, 9, 9);
-                        Text(g, r.Value, vf, r.Value == Fmt.Dash ? p.SubText : r.ValueColor, new RectangleF(x + w - 110, y + 1, 110, 22), StringAlignment.Far);
-                        float valueW = g.MeasureString(r.Value, vf).Width;
-                        Text(g, r.Title, tf, p.Text, new RectangleF(x + 16, y + 3, w - 16 - valueW - 6, 18), StringAlignment.Near);
-                        Text(g, r.Sub ?? "", sf, p.SubText, new RectangleF(x + 16, y + 21, w - 16, 15), StringAlignment.Near);
-                        Bar(g, new RectangleF(x + 16, y + 38, w - 16, 3.5f), r.Frac, r.A, r.B, p);
-                        float ty = y + RowH - 2;
-                        foreach (string[] t in r.Top)
+                        float cw = (w - ColGap) / 2, rx = x + cw + ColGap, ly = y, ry = y;
+                        foreach (Row r in rows) ly += DrawLeft(g, r, l, x, ly, cw, p) + SectionGap;
+                        Font lt = F(SectionPx, FontStyle.Bold);
+                        foreach (Row r in rows)
                         {
-                            float tvW = g.MeasureString(t[1], ff).Width;
-                            Text(g, t[1], ff, p.Text, new RectangleF(x + w - 90, ty, 90, TopLineH), StringAlignment.Far);
-                            Text(g, "• " + t[0], ff, p.SubText, new RectangleF(x + 22, ty, w - 22 - tvW - 8, TopLineH), StringAlignment.Near);
-                            ty += TopLineH;
+                            int n = Lines(r, l);
+                            if (n == 0) continue;
+                            Text(g, r.ListTitle, lt, LabelTint(Lerp(r.A, r.B, 0.4), p), new RectangleF(rx, ry + 1, cw, 23), StringAlignment.Near);
+                            DrawLines(g, r, n, rx, ry + ListTitleH, cw, p);
+                            ry += ListTitleH + n * LineH + ListGap;
                         }
-                        y += RowHeight(r);
+                        g.DrawLine(sep, x + cw + ColGap / 2, y + 4, x + cw + ColGap / 2, Math.Max(ly, ry) - SectionGap);
+                        y = Math.Max(ly, ry);
                     }
-                    if (trendH > 0)
+                    else
                     {
-                        DrawTrend(g, x, y, w, trend, fahrenheit, p, tf, ff);
-                        y += trendH;
+                        float mw = (float)Math.Floor(w * 0.47f), lx = x + mw + 24, lw = w - mw - 24;
+                        for (int i = 0; i < rows.Count; i++)
+                        {
+                            Row r = rows[i];
+                            float lh = DrawLeft(g, r, l, x, y, mw, p);
+                            int n = Lines(r, l);
+                            if (n > 0) DrawLines(g, r, n, lx, y + 2, lw, p);
+                            y += Math.Max(lh, n * LineH + 4) + SectionGap;
+                            if (i < rows.Count - 1) g.DrawLine(sep, x + 20, y - SectionGap / 2, x + w, y - SectionGap / 2);
+                        }
                     }
-                    if (noteH > 0)
-                    {
-                        Text(g, note, ff, p.Warn, new RectangleF(x, y + 2, w, noteH - 2), StringAlignment.Near);
-                        y += noteH;
-                    }
-                    Text(g, pinned ? "Click to unpin · right-click for options" : "Click to pin · right-click for options",
-                         ff, p.SubText, new RectangleF(x, y + 2, w, FootH - 6), StringAlignment.Near);
                 }
+                if (l.Trend > 0)
+                {
+                    DrawTrend(g, x, y, w, trend, fahrenheit, p, l.Trend == 2);
+                    y += l.Trend == 2 ? TrendBigH : TrendSmallH;
+                }
+                if (!string.IsNullOrEmpty(note))
+                {
+                    Text(g, note, bf, p.Warn, new RectangleF(x, y + 2, w, NoteH - 2), StringAlignment.Near);
+                    y += NoteH;
+                }
+                Text(g, pinned ? "Click to unpin · right-click for options" : "Click to pin · right-click for options",
+                     bf, p.SubText, new RectangleF(x, y + 4, w, FootH - 10), StringAlignment.Near);
             }
             return bmp;
         }

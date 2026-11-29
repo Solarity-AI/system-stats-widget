@@ -1,0 +1,141 @@
+﻿// HW Widget for Windows - checks and renders for the half-screen hover card: its size rule, the top-5 lists,
+// per-core CPU, drives, adapters, connections and the hottest sensors.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.Threading;
+
+namespace HwWidget
+{
+    internal static partial class TestModes
+    {
+        // The 14" laptop's and the 27" Dell's work areas in DIP.
+        static readonly float[][] WorkAreas = { new float[] { 1536, 912 }, new float[] { 2560, 1392 } };
+
+        static void SizeRuleChecks(Action<string, bool> check)
+        {
+            check("size: the card is half the work area wide, 600 DIP or more, never wider than the work area",
+                Painter.CardWidth(1536) == 768 && Painter.CardWidth(2560) == 1280 && Painter.CardWidth(1000) == 600 &&
+                Painter.CardWidth(500) == 500 - 2 * (Painter.CardMargin + 6));
+            TrendView tv = FakeTrend(false).View(FakeNow);
+            List<Painter.Row> rows = Painter.CardRows(Fake("top"), false, Palette.For(true));
+            foreach (float[] wa in WorkAreas)
+            {
+                Painter.CardLayout l = Painter.Layout(rows, true, false, wa[0], wa[1]);
+                string where = wa[0] + "x" + wa[1];
+                check("size " + where + ": the card stays under 90% of the work area's height (" + l.H + " of " + l.MaxH + " DIP)", l.H <= wa[1] * 0.9f && l.MaxH == wa[1] * 0.9f);
+                foreach (float sc in new float[] { 1f, 1.5f })
+                    using (Bitmap b = Painter.Card(Fake("top"), false, Palette.For(true), sc, false, null, tv, wa[0], wa[1]))
+                        check("size " + where + " at " + (int)(sc * 100) + "%: the bitmap is the card plus its shadow margin, scaled",
+                            b.Width == (int)Math.Ceiling((l.W + 2 * Painter.CardMargin) * sc) && b.Height == (int)Math.Ceiling((l.H + 2 * Painter.CardMargin) * sc));
+            }
+            Painter.CardLayout laptop = Painter.Layout(rows, true, false, 1536, 912), dell = Painter.Layout(rows, true, false, 2560, 1392);
+            check("size: 1 column under 900 DIP (laptop), 2 columns over it (Dell)", laptop.Columns == 1 && dell.Columns == 2);
+            check("size: on the Dell every list shows 5, with per-core bars, drives, adapters and the big chart", dell.ListCap == 5 && dell.Cores && dell.Details && dell.Trend == 2);
+            check("size: on the laptop the lists keep 3 or more lines and the chart stays", laptop.ListCap >= 3 && laptop.Trend >= 1);
+            Painter.CardLayout tiny = Painter.Layout(rows, true, true, 800, 300);
+            check("size: a very short work area gives up detail step by step, down to the meters alone", tiny.ListCap == 0 && !tiny.Cores && !tiny.Details && tiny.Trend == 0);
+            Native.RECT work = new Native.RECT(); work.Left = 0; work.Top = 0; work.Right = 1920; work.Bottom = 1140;
+            check("size: the card is kept inside the work area", ZOrder.ClampCardY(-500, 300, 14, work) == -14 && ZOrder.ClampCardY(1000, 300, 14, work) == 1140 - 300 + 14 &&
+                ZOrder.ClampCardY(200, 300, 14, work) == 200 && ZOrder.ClampCardY(0, 2000, 14, work) == -14);
+            check("size: a wide card under a pill at the right edge stays inside the work area, centred elsewhere",
+                ZOrder.CardX(1880, 1308, 14, 6, work) == 1920 - 1308 + 14 - 6 && ZOrder.CardX(960, 1308, 14, 6, work) == 960 - 654 &&
+                ZOrder.CardX(30, 1308, 14, 6, work) == -14 + 6 && ZOrder.CardX(500, 2400, 14, 6, work) == -14 + 6);
+
+            // The lists behind the card.
+            Dictionary<int, int> perPid = new Dictionary<int, int>();
+            perPid[0] = 90; perPid[4] = 3; perPid[100] = 20; perPid[101] = 5; perPid[200] = 9; perPid[300] = 8; perPid[400] = 7; perPid[500] = 6;
+            Dictionary<int, string> names = new Dictionary<int, string>();
+            names[100] = "chrome"; names[101] = "chrome"; names[200] = "Teams"; names[300] = "svchost"; names[400] = "Code"; names[500] = "OneDrive";
+            TopProc[] byConn = TopList.ByConnections(perPid, delegate(int pid) { return names[pid]; }, TopList.Count);
+            check("connections: the 5 programs with the most, merged by name, pid 0 skipped, pid 4 is System",
+                byConn.Length == 5 && byConn[0].Name == "chrome" && byConn[0].Value == 25 && byConn[4].Name == "OneDrive" && Array.TrueForAll(byConn, delegate(TopProc t) { return t.Name != "System"; }) &&
+                TopList.ByConnections(perPid, delegate(int pid) { return names[pid]; }, 10).Length == 6);
+            byte[] tcp = new byte[4 + 3 * 24];
+            BitConverter.GetBytes(3).CopyTo(tcp, 0);
+            int[] states = { 5, 2, 5 }, pids = { 100, 100, 200 };
+            for (int i = 0; i < 3; i++) { BitConverter.GetBytes(states[i]).CopyTo(tcp, 4 + i * 24); BitConverter.GetBytes(pids[i]).CopyTo(tcp, 4 + i * 24 + 20); }
+            byte[] udp = new byte[4 + 2 * 12];
+            BitConverter.GetBytes(2).CopyTo(udp, 0);
+            BitConverter.GetBytes(7).CopyTo(udp, 4 + 8); BitConverter.GetBytes(7).CopyTo(udp, 4 + 12 + 8);
+            Dictionary<int, int> counts = new Dictionary<int, int>();
+            Connections.Count(tcp, tcp.Length, 24, 0, 20, counts);
+            Connections.Count(udp, udp.Length, 12, -1, 8, counts);
+            Connections.Count(tcp, 30, 24, 0, 20, counts);   // a cut-off table reads only its whole rows
+            check("connections: established TCP rows and every UDP endpoint count per process, listening sockets don't",
+                counts[100] == 2 && counts[200] == 1 && counts[7] == 2 && counts.Count == 3);
+            Dictionary<int, int> live = Connections.CountByPid();
+            check("connections: this PC's tables read without admin rights", live != null);
+
+            Dictionary<string, double> temps = new Dictionary<string, double>();
+            temps["CPU · Package"] = 63; temps["CPU · Core #1"] = 58; temps["CPU · Core #2"] = 71; temps["GPU · Core"] = 66; temps["Drive · SSD"] = 44;
+            temps["Board · Chipset"] = 51; temps["broken"] = double.NaN;
+            TopProc[] hot = TopList.Hottest(temps, TopList.Count);
+            check("sensors: the 5 hottest, hottest first, unknown readings left out", hot.Length == 5 && hot[0].Name == "CPU · Core #2" && hot[1].Name == "GPU · Core" && hot[4].Name == "Board · Chipset");
+            check("sensors: each named by its part", SensorNames.Label("/intelcpu/0", "Core #1") == "CPU · Core #1" && SensorNames.Label("/gpu-nvidia/0", "GPU Core") == "GPU Core" &&
+                SensorNames.Label("/nvme/0", "Temperature") == "Drive · Temperature" && SensorNames.Label("/lpc/nct6798d", "Temperature #1") == "Board · Temperature #1");
+
+            Dictionary<string, double> cores = new Dictionary<string, double>();
+            cores["0,1"] = 120; cores["0,0"] = 10; cores["0,_Total"] = 50; cores["_Total"] = 50; cores["1,0"] = 5;
+            double[] cs = TopList.Cores(cores);
+            check("cores: per-core CPU in order, totals left out, each 0-100", cs.Length == 3 && cs[0] == 10 && cs[1] == 100 && cs[2] == 5);
+            Dictionary<string, double> rx = new Dictionary<string, double>(), tx = new Dictionary<string, double>();
+            rx["Intel[R] Wi-Fi 7 BE201 320MHz"] = 32000; tx["Intel[R] Wi-Fi 7 BE201 320MHz"] = 58000;
+            rx["Intel[R] Wi-Fi 7 BE201 320MHz _2"] = 0; tx["Intel[R] Wi-Fi 7 BE201 320MHz _2"] = 0;
+            rx["Intel[R] Wi-Fi 7 BE201 320MHz _3"] = 10; tx["Intel[R] Wi-Fi 7 BE201 320MHz _3"] = 0;
+            rx["Hyper-V Virtual Ethernet Adapter"] = 900; rx["Realtek USB GbE Family Controller"] = 0; rx["Intel Ethernet I219-LM"] = 5; rx["Killer E3100"] = 1;
+            List<NetAdapter> ads = HwSampler.Adapters(rx, tx);
+            check("adapters: busiest first, at most 3, virtual adapters and idle driver copies left out",
+                ads.Count == 3 && ads[0].Name == "Intel Wi-Fi 7 BE201 320MHz" && ads[0].DownBps == 32000 && ads[0].UpBps == 58000 && ads[1].Name == "Intel Wi-Fi 7 BE201 320MHz _3" &&
+                ads[2].Name == "Intel Ethernet I219-LM" && HwSampler.IdleCopy("x _12") && !HwSampler.IdleCopy("x _a") && !HwSampler.IdleCopy("x"));
+            List<string> letters = TopList.Letters("1 D: E:");
+            check("drives: a disk's letters", letters.Count == 2 && letters[0] == "D:" && letters[1] == "E:" && TopList.Letters("_Total").Count == 0);
+
+            // No pink, magenta, fuchsia or rose anywhere in the card's accents, and the list titles reach 4.5:1 in light mode.
+            List<Color> accents = new List<Color> { Painter.CpuA, Painter.CpuB, Painter.RamA, Painter.RamB, Painter.GpuA, Painter.GpuB, Painter.DskA, Painter.DskB,
+                Painter.NetA, Painter.NetB, Painter.HotRed, Painter.TrendTemp };
+            for (int c = 20; c <= 110; c += 5) accents.Add(Painter.TempColor(c));
+            bool noPink = true;
+            foreach (Color a in accents) { float hue = a.GetHue(); if (hue > 285 && hue < 350 && a.GetSaturation() > 0.2) noPink = false; }
+            check("palette: no pink, magenta or rose accent; the heat ramp ends in red", noPink && Painter.TempColor(110).ToArgb() == Palette.Hex("#EF4444").ToArgb());
+            Palette lp = Palette.For(false);
+            List<Color> titles = new List<Color>();
+            foreach (Painter.Row r in Painter.CardRows(Fake("top"), false, lp))
+                titles.Add(Painter.LabelTint(Color.FromArgb((r.A.R * 3 + r.B.R * 2) / 5, (r.A.G * 3 + r.B.G * 2) / 5, (r.A.B * 3 + r.B.B * 2) / 5), lp));
+            double lowest = MinContrast(titles, new Color[] { lp.CardBg1, lp.CardBg2 });
+            check("palette: light list titles reach 4.5:1 (lowest " + lowest.ToString("0.00", CultureInfo.InvariantCulture) + ")", lowest >= 4.5);
+        }
+
+        // --render <dir> <workW>x<workH>: the hover card at 100% and 150%, dark and light, for 1 work area given in DIP.
+        public static int RenderSize(string dir, string size)
+        {
+            string[] wh = size.ToLowerInvariant().Split('x');
+            float workW = float.Parse(wh[0], CultureInfo.InvariantCulture), workH = float.Parse(wh[1], CultureInfo.InvariantCulture);
+            Directory.CreateDirectory(dir);
+            HwSnapshot live;
+            using (HwSampler smp = new HwSampler())
+            {
+                smp.WantProcesses = true;
+                smp.Sample(); Thread.Sleep(1100); live = smp.Sample();
+            }
+            List<string> lines = new List<string>();
+            foreach (bool dark in new bool[] { true, false })
+                foreach (string k in new string[] { "top", "hot", "live" })
+                    foreach (float sc in new float[] { 1f, 1.5f })
+                    {
+                        HwSnapshot s = k == "live" ? live : Fake(k);
+                        using (Bitmap card = Painter.Card(s, false, Palette.For(dark), sc, k == "hot", null, FakeTrend(k == "hot").View(FakeNow), workW, workH))
+                        {
+                            string file = string.Format(CultureInfo.InvariantCulture, "card-{0}x{1}-{2}-{3}-{4:000}.png", workW, workH, dark ? "dark" : "light", k, sc * 100);
+                            SaveOnWall(card, dark, Path.Combine(dir, file));
+                            lines.Add(file + " " + card.Width + "x" + card.Height + " px");
+                        }
+                    }
+            File.WriteAllLines(Path.Combine(dir, "render-" + workW + "x" + workH + ".txt"), lines.ToArray());
+            return 0;
+        }
+    }
+}

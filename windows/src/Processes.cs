@@ -1,8 +1,10 @@
-// HW Widget for Windows - the busiest processes for the hover card (CPU, memory, GPU, data read).
+// HW Widget for Windows - the hover card's details: the busiest processes (CPU, memory, GPU, data read, connections),
+// per-core CPU, drives and the hottest sensors.
 // C# 5 only. Read only while the card is open, so the closed pill costs nothing extra.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace HwWidget
 {
@@ -17,7 +19,7 @@ namespace HwWidget
     // Pure helpers, unit-tested by the self-test.
     public static class TopList
     {
-        public const int Count = 3;
+        public const int Count = 5;
 
         // PDH names a second copy of a program "chrome#1": every copy counts as the program.
         public static string BaseName(string instance)
@@ -65,6 +67,63 @@ namespace HwWidget
             return list.ToArray();
         }
 
+        // The hottest sensors: biggest first, ties by name; names are kept as they are (no "#1" merging).
+        public static TopProc[] Hottest(IDictionary<string, double> tempsC, int n)
+        {
+            List<TopProc> list = new List<TopProc>();
+            foreach (KeyValuePair<string, double> kv in tempsC)
+                if (!double.IsNaN(kv.Value) && !double.IsInfinity(kv.Value) && !string.IsNullOrEmpty(kv.Key)) list.Add(new TopProc(kv.Key, kv.Value));
+            list.Sort(delegate(TopProc a, TopProc b)
+            {
+                int c = b.Value.CompareTo(a.Value);
+                return c != 0 ? c : string.Compare(a.Name, b.Name, StringComparison.Ordinal);
+            });
+            if (list.Count > n) list.RemoveRange(n, list.Count - n);
+            return list.ToArray();
+        }
+
+        // "Processor Information(*)" instances are "group,core" ("0,3"), plus "0,_Total" and "_Total": the cores in order,
+        // each 0-100 (Processor Utility can pass 100 on turbo).
+        public static double[] Cores(IDictionary<string, double> perInstance)
+        {
+            List<KeyValuePair<long, double>> list = new List<KeyValuePair<long, double>>();
+            foreach (KeyValuePair<string, double> kv in perInstance)
+            {
+                string[] parts = (kv.Key ?? "").Split(',');
+                int grp, idx;
+                if (parts.Length != 2 || !int.TryParse(parts[0], out grp) || !int.TryParse(parts[1], out idx) || double.IsNaN(kv.Value)) continue;
+                list.Add(new KeyValuePair<long, double>((long)grp * 4096 + idx, Math.Max(0, Math.Min(100, kv.Value))));
+            }
+            list.Sort(delegate(KeyValuePair<long, double> a, KeyValuePair<long, double> b) { return a.Key.CompareTo(b.Key); });
+            double[] res = new double[list.Count];
+            for (int i = 0; i < res.Length; i++) res[i] = list[i].Value;
+            return res;
+        }
+
+        // Programs by open connections: established TCP connections and UDP endpoints per process id, merged by name.
+        // System (pid 4) keeps its name; pid 0 (the idle process, closed connections in TIME_WAIT) is skipped.
+        public static TopProc[] ByConnections(IDictionary<int, int> perPid, Func<int, string> nameOf, int n)
+        {
+            Dictionary<string, double> byName = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            foreach (KeyValuePair<int, int> kv in perPid)
+            {
+                if (kv.Key <= 0 || kv.Value <= 0) continue;
+                string name = kv.Key == 4 ? "System" : nameOf(kv.Key);
+                double prev;
+                byName[name] = (byName.TryGetValue(name, out prev) ? prev : 0) + kv.Value;
+            }
+            return Top(byName, n, 1, 1);
+        }
+
+        // Which drive letters a PhysicalDisk instance covers: "0 C:" -> C:, "1 D: E:" -> D: and E:.
+        public static List<string> Letters(string instance)
+        {
+            List<string> res = new List<string>();
+            foreach (string part in (instance ?? "").Split(' '))
+                if (part.Length == 2 && part[1] == ':' && char.IsLetter(part[0])) res.Add(part.ToUpperInvariant());
+            return res;
+        }
+
         // GPU Engine instances look like "pid_1234_luid_0x00000000_0x0000D1B7_phys_0_eng_3_engtype_3D".
         // Per adapter and process: each engine summed, then the busiest engine (Task Manager's GPU column).
         public static Dictionary<string, Dictionary<int, double>> GpuByPid(IDictionary<string, double> engines)
@@ -107,7 +166,8 @@ namespace HwWidget
     // Per-process counters on a PDH query of their own, collected only while the card is open.
     internal sealed class ProcSampler : IDisposable
     {
-        IntPtr query, cCpu, cMem, cRead;
+        IntPtr query, cCpu, cMem, cRead, cCores;
+        List<DriveUse> drives; long drivesAt = -1;   // free space changes slowly: read every 30 s
         bool primed;
         readonly int cores = Math.Max(1, Environment.ProcessorCount);
         readonly Dictionary<int, string> names = new Dictionary<int, string>();
@@ -121,6 +181,8 @@ namespace HwWidget
                 cCpu = Add(@"\Process(*)\% Processor Time");
                 cMem = Add(@"\Process(*)\Working Set - Private");
                 cRead = Add(@"\Process(*)\IO Read Bytes/sec");
+                cCores = Add(@"\Processor Information(*)\% Processor Utility");
+                if (cCores == IntPtr.Zero) cCores = Add(@"\Processor Information(*)\% Processor Time");
             }
             catch { query = IntPtr.Zero; }
         }
@@ -153,7 +215,44 @@ namespace HwWidget
             s.TopCpu = TopList.Top(cpu, TopList.Count, 0.5, cores);
             s.TopRead = TopList.Top(read, TopList.Count, 1024, 1);
             if (all) s.AllProcs = ProcView.Merge(cpu, mem, read, cores);
+            try { s.CorePercent = TopList.Cores(Pdh.ReadArray(cCores, Pdh.FMT_DOUBLE | Pdh.FMT_NOCAP100)); } catch { }
+            try { s.TopConn = TopList.ByConnections(Connections.CountByPid(), NameOf, TopList.Count); } catch { }
             return false;
+        }
+
+        // Fixed drives: space from the file system every 30 s, active time from this reading's PhysicalDisk counters.
+        public List<DriveUse> Drives(Dictionary<string, double> busyByDisk)
+        {
+            long now = Environment.TickCount;
+            if (drives == null || drivesAt < 0 || now - drivesAt > 30000 || now < drivesAt)
+            {
+                List<DriveUse> list = new List<DriveUse>();
+                foreach (System.IO.DriveInfo d in System.IO.DriveInfo.GetDrives())
+                {
+                    try
+                    {
+                        if (d.DriveType != System.IO.DriveType.Fixed || !d.IsReady) continue;
+                        DriveUse u = new DriveUse();
+                        u.Name = d.Name.TrimEnd('\\');
+                        u.Label = d.VolumeLabel ?? "";
+                        double gb = 1024.0 * 1024 * 1024;
+                        u.TotalGB = d.TotalSize / gb; u.UsedGB = (d.TotalSize - d.TotalFreeSpace) / gb;
+                        list.Add(u);
+                    }
+                    catch { }
+                }
+                drives = list; drivesAt = now;
+            }
+            List<DriveUse> res = new List<DriveUse>();
+            foreach (DriveUse d0 in drives)
+            {
+                DriveUse u = new DriveUse();
+                u.Name = d0.Name; u.Label = d0.Label; u.UsedGB = d0.UsedGB; u.TotalGB = d0.TotalGB;
+                foreach (KeyValuePair<string, double> kv in busyByDisk)
+                    if (TopList.Letters(kv.Key).Contains(u.Name.ToUpperInvariant())) u.BusyPercent = kv.Value;
+                res.Add(u);
+            }
+            return res;
         }
 
         // Fills each GPU's busiest processes from the GPU Engine counters the main sampler already read.
@@ -211,6 +310,71 @@ namespace HwWidget
         {
             try { if (query != IntPtr.Zero) Pdh.PdhCloseQuery(query); } catch { }
             query = IntPtr.Zero;
+        }
+    }
+
+    // Open connections per process from the IP Helper tables (no admin rights needed).
+    public static class Connections
+    {
+        [DllImport("iphlpapi.dll")] static extern uint GetExtendedTcpTable(IntPtr table, ref int size, bool order, int af, int tableClass, uint reserved);
+        [DllImport("iphlpapi.dll")] static extern uint GetExtendedUdpTable(IntPtr table, ref int size, bool order, int af, int tableClass, uint reserved);
+        const int AF_INET = 2, AF_INET6 = 23, TCP_TABLE_OWNER_PID_ALL = 5, UDP_TABLE_OWNER_PID = 1;
+        public const int Established = 5;
+
+        // Row layouts (bytes): MIB_TCPROW_OWNER_PID 24 (state at 0, pid at 20), MIB_TCP6ROW_OWNER_PID 56 (state at 48,
+        // pid at 52), MIB_UDPROW_OWNER_PID 12 (pid at 8), MIB_UDP6ROW_OWNER_PID 28 (pid at 24); each table starts with its row count.
+        public static readonly int[][] Layouts = { new int[] { 24, 0, 20 }, new int[] { 56, 48, 52 }, new int[] { 12, -1, 8 }, new int[] { 28, -1, 24 } };
+
+        // Counts a table's rows per pid: TCP rows only when established; UDP rows (stateOff -1) always.
+        public static void Count(byte[] buf, int len, int rowSize, int stateOff, int pidOff, Dictionary<int, int> counts)
+        {
+            if (buf == null || len < 4) return;
+            int n = BitConverter.ToInt32(buf, 0);
+            for (int i = 0; i < n; i++)
+            {
+                int row = 4 + i * rowSize;
+                if (row + rowSize > len) break;
+                if (stateOff >= 0 && BitConverter.ToInt32(buf, row + stateOff) != Established) continue;
+                int pid = BitConverter.ToInt32(buf, row + pidOff);
+                int prev;
+                counts[pid] = (counts.TryGetValue(pid, out prev) ? prev : 0) + 1;
+            }
+        }
+
+        public static Dictionary<int, int> CountByPid()
+        {
+            Dictionary<int, int> counts = new Dictionary<int, int>();
+            for (int k = 0; k < 4; k++)
+            {
+                bool tcp = k < 2; int af = k % 2 == 0 ? AF_INET : AF_INET6;
+                byte[] b = Read(tcp, af);
+                if (b != null) Count(b, b.Length, Layouts[k][0], Layouts[k][1], Layouts[k][2], counts);
+            }
+            return counts;
+        }
+
+        static byte[] Read(bool tcp, int af)
+        {
+            int size = 0;
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                IntPtr buf = size > 0 ? Marshal.AllocHGlobal(size) : IntPtr.Zero;
+                try
+                {
+                    int want = size;
+                    uint st = tcp ? GetExtendedTcpTable(buf, ref want, false, af, TCP_TABLE_OWNER_PID_ALL, 0) : GetExtendedUdpTable(buf, ref want, false, af, UDP_TABLE_OWNER_PID, 0);
+                    if (st == 0 && buf != IntPtr.Zero)
+                    {
+                        byte[] res = new byte[want];
+                        Marshal.Copy(buf, res, 0, want);
+                        return res;
+                    }
+                    if (st != 122) return null;   // ERROR_INSUFFICIENT_BUFFER: try again with the size it asked for
+                    size = want + 4096;
+                }
+                finally { if (buf != IntPtr.Zero) Marshal.FreeHGlobal(buf); }
+            }
+            return null;
         }
     }
 }

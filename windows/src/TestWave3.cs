@@ -27,7 +27,9 @@ namespace HwWidget
                 if (hours > 2.5 && hours < 3.5) cpu = hot ? 97 : 84;
                 if (hours > 200 && hours < 201) cpu = 98;
                 cpu = Math.Max(1, Math.Min(100, cpu));
-                h.Add(t, cpu, 44 + cpu * (hot ? 0.5 : 0.32));
+                double ram = 52 + 8 * Math.Sin(t / 20000.0) + (hours > 2.5 && hours < 3.5 ? 18 : 0);
+                double gpu = Math.Max(0, 8 + 10 * Math.Sin(t / 5000.0) + (hours > 5 && hours < 6 ? 45 : 0));
+                h.Add(t, cpu, 44 + cpu * (hot ? 0.5 : 0.32), Math.Min(100, ram), Math.Min(100, gpu));
             }
             return h;
         }
@@ -39,7 +41,7 @@ namespace HwWidget
                 using (Graphics g = Graphics.FromImage(canvas))
                 {
                     using (System.Drawing.Drawing2D.LinearGradientBrush wall = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0, 0, canvas.Width, canvas.Height),
-                        dark ? Palette.Hex("#0B1026") : Palette.Hex("#DCE6F5"), dark ? Palette.Hex("#2B1640") : Palette.Hex("#F5E6F0"), 60f))
+                        dark ? Palette.Hex("#0B1026") : Palette.Hex("#DCE6F5"), dark ? Palette.Hex("#1A2440") : Palette.Hex("#E6EEF5"), 60f))
                         g.FillRectangle(wall, 0, 0, canvas.Width, canvas.Height);
                     g.DrawImage(card, 20, 20, card.Width, card.Height);
                 }
@@ -78,7 +80,13 @@ namespace HwWidget
             check("trend: a bucket stores the average once it closes (unknown values left out)", open && closed && m.Points.Count == 1 && m.Points[0].Min == 30000000 && m.Points[0].Cpu == 20 && m.Points[0].Temp == 55);
             TrendPoint p;
             check("trend: a row is written and read back, an unknown temperature left empty",
-                TrendHistory.Format(new TrendPoint(30000000, 23.44, double.NaN)) == "30000000,23.4," && TrendHistory.Parse("30000000,23.4,", out p) && p.Cpu == 23.4 && double.IsNaN(p.Temp));
+                TrendHistory.Format(new TrendPoint(30000000, 23.44, double.NaN)) == "30000000,23.4,,," && TrendHistory.Parse("30000000,23.4,", out p) && p.Cpu == 23.4 && double.IsNaN(p.Temp) && double.IsNaN(p.Ram));
+            check("trend: memory and GPU are kept too, and rows from before them still load",
+                TrendHistory.Format(new TrendPoint(30000000, 23.44, 61, 58.04, double.NaN)) == "30000000,23.4,61,58," && TrendHistory.Parse("30000000,10,50,60,70", out p) && p.Ram == 60 && p.Gpu == 70 &&
+                TrendHistory.Parse("30000000,,,60,", out p) && p.Ram == 60 && double.IsNaN(p.Cpu) && !TrendHistory.Parse("30000000,10,50,160,7", out p) && !TrendHistory.Parse("30000000,10,50,60", out p));
+            TrendHistory rg = new TrendHistory(null);
+            rg.Add(1800000000, 10, 50, 40, 20); rg.Add(1800000100, 30, 50, 60, double.NaN); rg.Add(1800000300, 1, 1, 1, 1);
+            check("trend: memory and GPU average per 5 minutes like CPU", rg.Points.Count == 1 && rg.Points[0].Ram == 50 && rg.Points[0].Gpu == 20 && rg.Points[0].Value(2) == 50 && rg.Points[0].Value(3) == 20);
             check("trend: damaged rows are skipped",
                 !TrendHistory.Parse("x,1,2", out p) && !TrendHistory.Parse("30000001,5,5", out p) && !TrendHistory.Parse("30000000,150,5", out p) &&
                 !TrendHistory.Parse("30000000,,", out p) && !TrendHistory.Parse("30000000,1", out p) && !TrendHistory.Parse("", out p));
@@ -93,7 +101,8 @@ namespace HwWidget
             List<TrendPoint> gaps = new List<TrendPoint> { new TrendPoint(100, 1, 1), new TrendPoint(105, 2, double.NaN), new TrendPoint(120, 3, 3), new TrendPoint(140, 4, 4) };
             check("trend: a gap over 15 minutes or an unknown value starts a new run", TrendHistory.Runs(gaps, false).Count == 2 && TrendHistory.Runs(gaps, true).Count == 3);
             check("trend: the peaks read in the chosen unit; 1 day kept has no long peak",
-                Painter.TrendPeak(v, false) == "Peak 84% CPU · " + Fmt.TempLong(v.PeakTemp, false) && Painter.TrendPeak(v, true).EndsWith("°F") &&
+                Painter.TrendPeak(v, false) == "Peak 84% CPU · " + Fmt.Pct(v.PeakRam) + " RAM · " + Fmt.Pct(v.PeakGpu) + " GPU · " + Fmt.TempLong(v.PeakTemp, false) &&
+                v.PeakRam >= 70 && v.PeakGpu >= 50 && Painter.TrendPeak(v, true).EndsWith("°F") && TrendHistory.Runs(v.Points, 2).Count == 2 &&
                 Painter.TrendLongPeak(v, false).StartsWith("15-day peak 98% CPU · ") && Painter.TrendLongPeak(new TrendView(), false) == "");
 
             Palette dp = Palette.For(true);
@@ -101,7 +110,7 @@ namespace HwWidget
             using (Bitmap plain = Painter.Card(Fake("normal"), false, dp, 1f, false, null))
             using (Bitmap with = Painter.Card(Fake("normal"), false, dp, 1f, false, null, v))
             using (Bitmap single = Painter.Card(Fake("normal"), false, dp, 1f, false, null, one))
-                check("card: the chart adds 92 DIP; under 2 averages it is left out", with.Height - plain.Height == 92 && single.Height == plain.Height && !Painter.HasTrend(null));
+                check("card: the big chart adds 226 DIP; under 2 averages it is left out", with.Height - plain.Height == (int)Painter.TrendBigH && single.Height == plain.Height && !Painter.HasTrend(null));
 
             // The file: old, future, out-of-order and damaged rows are dropped on load and the file is rewritten.
             string box = NewBox("trend");

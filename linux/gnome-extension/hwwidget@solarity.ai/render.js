@@ -140,7 +140,7 @@ export function drawCard(cr, rows, p, {pinned = false, title = 'Hardware', foote
     const x = 16, w = W - 32;
     let y = 10;
     cr.arc(x + 6, y + 15, 6, 0, 2 * Math.PI);
-    cr.setSource(linear(x, y + 9, x + 12, y + 21, [[0, '#22D3EE'], [1, '#F472B6']]));
+    cr.setSource(linear(x, y + 9, x + 12, y + 21, [[0, '#22D3EE'], [1, '#34D399']]));
     cr.fill();
     text(cr, title, 14, Pango.Weight.BOLD, p.text, x + 20, y + 3, 150, 24, 0);
     text(cr, pinned ? 'Pinned' : 'Live', 10.5, Pango.Weight.NORMAL, pinned ? p.pinned : p.sub, x + w - 120, y + 3, 120, 24, 1);

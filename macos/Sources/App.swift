@@ -105,7 +105,7 @@ func drawCard(_ rows: [CardRow], _ p: Palette, footer: String) {
 
     let x: CGFloat = 16, w = S.width - 32
     let logo = NSBezierPath(ovalIn: NSRect(x: x, y: 19, width: 12, height: 12))
-    NSGradient(starting: RGB(hex: "22D3EE").ns, ending: RGB(hex: "F472B6").ns)!.draw(in: logo, angle: 45)
+    NSGradient(starting: RGB(hex: "22D3EE").ns, ending: RGB(hex: "34D399").ns)!.draw(in: logo, angle: 45)
     text("Hardware", size: 14, weight: .bold, color: p.text, rect: NSRect(x: x + 20, y: 13, width: 150, height: 24), align: 0)
     text("Live", size: 10.5, weight: .regular, color: p.sub, rect: NSRect(x: x + w - 120, y: 13, width: 120, height: 24), align: 1)
 

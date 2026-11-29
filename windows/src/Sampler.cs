@@ -1,4 +1,4 @@
-// HW Widget for Windows - hardware sampler.
+﻿// HW Widget for Windows - hardware sampler.
 // C# 5 only: compiled by the in-box .NET Framework compiler (csc.exe v4.x), no SDK, no admin rights.
 using System;
 using System.Collections.Generic;
@@ -42,6 +42,24 @@ namespace HwWidget
         public TopProc[] TopCpu, TopRam, TopRead;
         // Every program, read only while the "Show all programs" window is open; null = not read.
         public List<ProcRow> AllProcs;
+        // Read only while the card is open; null = not read.
+        public double[] CorePercent;               // per logical core, in Windows' order
+        public List<DriveUse> Drives;              // fixed drives: space used and active time
+        public List<NetAdapter> Adapters;          // physical adapters' receive and send rates
+        public TopProc[] TopConn;                  // programs by open connections (TCP established + UDP endpoints)
+        public TopProc[] Sensors;                  // the hottest temperature sensors, deg C, hottest first
+    }
+
+    public sealed class DriveUse
+    {
+        public string Name = "", Label = "";
+        public double UsedGB = double.NaN, TotalGB = double.NaN, BusyPercent = double.NaN;
+    }
+
+    public sealed class NetAdapter
+    {
+        public string Name = "";
+        public double DownBps = double.NaN, UpBps = double.NaN;
     }
 
     // ------------------------------------------------------------------ PDH (performance counters)
@@ -200,6 +218,9 @@ namespace HwWidget
 
         static bool HasAny(string s, string[] parts) { foreach (string p in parts) if (s.Contains(p)) return true; return false; }
 
+        // A reading a real sensor could give: 10-115 deg C and not the classic ACPI placeholder.
+        public static bool Plausible(double t) { return !double.IsNaN(t) && t >= 10 && t <= 115 && Math.Abs(t - 27.85) >= 0.06; }
+
         // Readings in deg C; dead = zones known to be flat-lined. Returns the chosen zone name or null.
         public static string Pick(IDictionary<string, double> tempsC, ICollection<string> dead)
         {
@@ -207,8 +228,7 @@ namespace HwWidget
             foreach (KeyValuePair<string, double> kv in tempsC)
             {
                 double t = kv.Value;
-                if (double.IsNaN(t) || t < 10 || t > 115) continue;
-                if (Math.Abs(t - 27.85) < 0.06) continue;      // classic ACPI placeholder (3010 dK / 300.95 K)
+                if (!Plausible(t)) continue;      // incl. the classic ACPI placeholder (3010 dK / 300.95 K)
                 if (dead != null && dead.Contains(kv.Key)) continue;
                 string s = Short(kv.Key);
                 bool cpu = HasAny(s, Cpuish);
@@ -241,6 +261,7 @@ namespace HwWidget
         readonly Dictionary<string, double[]> zoneHist = new Dictionary<string, double[]>(); // min, max, firstSeenTicks
         readonly HashSet<string> deadZones = new HashSet<string>();
         object lhm; long lhmCheckAt = LongAgo, lhmReadAt = LongAgo; double lhmTemp = double.NaN; string lhmName = "";
+        Dictionary<string, double> lhmAll = new Dictionary<string, double>();   // every temperature the hardware monitor has
         bool disposed;
         ProcSampler procs;
 
@@ -338,6 +359,7 @@ namespace HwWidget
             else if (procs != null) procs.Pause();
             try { SampleCpuTemp(s); } catch { }
 
+            Dictionary<string, double> diskBusy = new Dictionary<string, double>();
             try
             {
                 double busiest = double.NaN;
@@ -345,6 +367,7 @@ namespace HwWidget
                 {
                     if (kv.Key == "_Total") continue;
                     double busy = Math.Max(0, Math.Min(100, 100 - kv.Value));
+                    diskBusy[kv.Key] = busy;
                     if (double.IsNaN(busiest) || busy > busiest) busiest = busy;
                 }
                 s.DiskPercent = busiest;
@@ -353,10 +376,13 @@ namespace HwWidget
 
             try
             {
-                s.NetDownBps = SumNet(Pdh.ReadArray(cRx, Pdh.FMT_DOUBLE));
-                s.NetUpBps = SumNet(Pdh.ReadArray(cTx, Pdh.FMT_DOUBLE));
+                Dictionary<string, double> rx = Pdh.ReadArray(cRx, Pdh.FMT_DOUBLE), tx = Pdh.ReadArray(cTx, Pdh.FMT_DOUBLE);
+                s.NetDownBps = SumNet(rx);
+                s.NetUpBps = SumNet(tx);
+                if (WantProcesses) s.Adapters = Adapters(rx, tx);
             }
             catch { }
+            if (WantProcesses && procs != null) try { s.Drives = procs.Drives(diskBusy); } catch { }
             return s;
         }
 
@@ -364,18 +390,56 @@ namespace HwWidget
         {
             if (d.Count == 0) return double.NaN;
             double sum = 0;
-            foreach (KeyValuePair<string, double> kv in d)
-            {
-                string n = kv.Key.ToLowerInvariant();
-                // A VM's own "Microsoft Hyper-V Network Adapter" (Azure, Windows Sandbox) carries its traffic and counts;
-                // the host's "Hyper-V Virtual Ethernet Adapter" repeats the physical adapter's traffic and stays out as virtual.
-                if (n.Contains("vethernet") || n.Contains("loopback") || n.Contains("isatap") ||
-                    n.Contains("teredo") || n.Contains("miniport") || n.Contains("virtual") || n.Contains("vpn") || n.Contains("wsl") ||
-                    // VPN tunnels (Tailscale, WireGuard, OpenVPN TAP, Wintun): their traffic also crosses the physical adapter.
-                    n.Contains("tunnel") || n.Contains("tap-") || n.Contains("wintun") || n.Contains("wireguard") || n.Contains("tailscale")) continue;
-                sum += kv.Value;
-            }
+            foreach (KeyValuePair<string, double> kv in d) if (!VirtualNet(kv.Key)) sum += kv.Value;
             return sum;
+        }
+
+        internal static bool VirtualNet(string name)
+        {
+            string n = (name ?? "").ToLowerInvariant();
+            // A VM's own "Microsoft Hyper-V Network Adapter" (Azure, Windows Sandbox) carries its traffic and counts;
+            // the host's "Hyper-V Virtual Ethernet Adapter" repeats the physical adapter's traffic and stays out as virtual.
+            return n.Contains("vethernet") || n.Contains("loopback") || n.Contains("isatap") ||
+                n.Contains("teredo") || n.Contains("miniport") || n.Contains("virtual") || n.Contains("vpn") || n.Contains("wsl") ||
+                // VPN tunnels (Tailscale, WireGuard, OpenVPN TAP, Wintun): their traffic also crosses the physical adapter.
+                n.Contains("tunnel") || n.Contains("tap-") || n.Contains("wintun") || n.Contains("wireguard") || n.Contains("tailscale");
+        }
+
+        // The card's adapter lines: every counted (physical) adapter, busiest first, ties by name.
+        internal static List<NetAdapter> Adapters(Dictionary<string, double> rx, Dictionary<string, double> tx)
+        {
+            List<NetAdapter> list = new List<NetAdapter>();
+            foreach (KeyValuePair<string, double> kv in rx)
+            {
+                if (VirtualNet(kv.Key)) continue;
+                double up0;
+                if (IdleCopy(kv.Key) && kv.Value <= 0 && (!tx.TryGetValue(kv.Key, out up0) || up0 <= 0)) continue;
+                NetAdapter a = new NetAdapter();
+                a.Name = kv.Key.Replace("[R]", "").Replace("(R)", "").Replace("  ", " ").Trim();
+                a.DownBps = kv.Value;
+                double up;
+                a.UpBps = tx.TryGetValue(kv.Key, out up) ? up : double.NaN;
+                list.Add(a);
+            }
+            list.Sort(delegate(NetAdapter a, NetAdapter b)
+            {
+                double sa = a.DownBps + (double.IsNaN(a.UpBps) ? 0 : a.UpBps), sb = b.DownBps + (double.IsNaN(b.UpBps) ? 0 : b.UpBps);
+                int c = sb.CompareTo(sa);
+                return c != 0 ? c : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            });
+            if (list.Count > MaxAdapters) list.RemoveRange(MaxAdapters, list.Count - MaxAdapters);
+            return list;
+        }
+
+        internal const int MaxAdapters = 3;
+
+        // Wi-Fi drivers add idle copies of the adapter ("Intel Wi-Fi 7 BE201 320MHz _2"): left out while they carry nothing.
+        internal static bool IdleCopy(string name)
+        {
+            int u = (name ?? "").LastIndexOf(" _", StringComparison.Ordinal);
+            if (u < 0 || u + 2 >= name.Length) return false;
+            for (int i = u + 2; i < name.Length; i++) if (!char.IsDigit(name[i])) return false;
+            return true;
         }
 
         // ------------------------------------------------ GPU: Task Manager method over GPU Engine counters
@@ -566,12 +630,29 @@ namespace HwWidget
         }
 
         // ------------------------------------------------ CPU temperature: LibreHardwareMonitor, the opt-in helper, else ACPI zones
+        // While the card is open it also lists every temperature readable without admin rights (s.Sensors): the hardware
+        // monitor's sensors (CPU package and cores, GPU, drives, board) when it runs, the helper's CPU reading, every live
+        // ACPI thermal zone and every GPU's temperature.
         void SampleCpuTemp(HwSnapshot s)
         {
-            if (TryLhm(s)) return;
-            string hsrc;
-            double ht = HelperFile.Read(out hsrc);
-            if (!double.IsNaN(ht)) { s.CpuTempC = ht; s.CpuTempSource = hsrc; return; }
+            Dictionary<string, double> list = WantProcesses ? new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase) : null;
+            bool done = TryLhm(s);
+            if (done && list != null) foreach (KeyValuePair<string, double> kv in lhmAll) list[kv.Key] = kv.Value;
+            if (!done)
+            {
+                string hsrc;
+                double ht = HelperFile.Read(out hsrc);
+                if (!double.IsNaN(ht)) { s.CpuTempC = ht; s.CpuTempSource = hsrc; done = true; if (list != null) list["CPU · " + hsrc] = ht; }
+            }
+            if (!done || list != null) SampleZones(s, done, list);
+            if (list == null) return;
+            foreach (GpuInfo g in s.Gpus)
+                if (!double.IsNaN(g.TempC)) list["GPU · " + Painter.ShortGpu(g.Name)] = g.TempC;
+            s.Sensors = TopList.Hottest(list, TopList.Count);
+        }
+
+        void SampleZones(HwSnapshot s, bool cpuKnown, Dictionary<string, double> list)
+        {
             Dictionary<string, double> zones = new Dictionary<string, double>();
             foreach (KeyValuePair<string, double> kv in Pdh.ReadArray(cZone, Pdh.FMT_DOUBLE))
             {
@@ -585,6 +666,10 @@ namespace HwWidget
                 if (h[1] - h[0] < 0.1 && TimeSpan.FromTicks(now - (long)h[2]).TotalMinutes >= 3) deadZones.Add(kv.Key);
                 else if (h[1] - h[0] >= 0.1) deadZones.Remove(kv.Key);
             }
+            if (list != null)
+                foreach (KeyValuePair<string, double> kv in zones)
+                    if (ZonePicker.Plausible(kv.Value) && !deadZones.Contains(kv.Key)) list["ACPI zone " + ZonePicker.Short(kv.Key)] = Math.Round(kv.Value, 1);
+            if (cpuKnown) return;
             string pick = ZonePicker.Pick(zones, deadZones);
             if (pick != null)
             {
@@ -608,7 +693,9 @@ namespace HwWidget
             {
                 lhmReadAt = now;
                 string name;
-                double t = LhmReader.Read(lhm, out name);
+                Dictionary<string, double> all = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                double t = LhmReader.Read(lhm, out name, all);
+                lhmAll = all;
                 if (double.IsNaN(t)) { lhm = null; lhmTemp = double.NaN; return false; }
                 lhmTemp = t; lhmName = name;
             }
@@ -644,14 +731,15 @@ namespace HwWidget
                     System.Management.ManagementScope sc = new System.Management.ManagementScope(ns);
                     sc.Connect();
                     string dummy;
-                    if (!double.IsNaN(Read(sc, out dummy))) return sc;
+                    if (!double.IsNaN(Read(sc, out dummy, null))) return sc;
                 }
                 catch { }
             }
             return null;
         }
 
-        public static double Read(object scope, out string name)
+        // all (may be null): every temperature sensor, named by its kind ("CPU · CPU Package", "Drive · Temperature").
+        public static double Read(object scope, out string name, Dictionary<string, double> all)
         {
             name = "";
             try
@@ -665,9 +753,12 @@ namespace HwWidget
                     foreach (System.Management.ManagementObject o in res)
                     {
                         string parent = Convert.ToString(o["Parent"]) ?? "";
-                        if (parent.IndexOf("cpu", StringComparison.OrdinalIgnoreCase) < 0) continue;
                         double v = Convert.ToDouble(o["Value"], CultureInfo.InvariantCulture);
-                        if (v > 5 && v < 125) found[Convert.ToString(o["Name"])] = v;
+                        string sensor = Convert.ToString(o["Name"]) ?? "";
+                        if (v <= 5 || v >= 125) continue;
+                        if (all != null && SensorNames.Listed(sensor)) all[SensorNames.Label(parent, sensor)] = Math.Round(v, 1);
+                        if (parent.IndexOf("cpu", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        found[sensor] = v;
                     }
                 }
                 foreach (string p in Preferred)
@@ -680,6 +771,27 @@ namespace HwWidget
                 return max;
             }
             catch { return double.NaN; }
+        }
+    }
+
+    // Names for the card's hottest-sensors list (pure, unit-tested).
+    public static class SensorNames
+    {
+        // Derived values (distance to TjMax, averages, maxima) repeat a real sensor and stay out.
+        public static bool Listed(string sensor)
+        {
+            string n = (sensor ?? "").ToLowerInvariant();
+            return n.Length > 0 && !n.Contains("distance") && !n.Contains("tjmax") && !n.Contains("average") && !n.Contains("max");
+        }
+
+        // The hardware monitor's parent id says the kind: /intelcpu/0, /gpu-nvidia/0, /nvme/0, /hdd/0, /lpc/..., /ram.
+        public static string Label(string parent, string sensor)
+        {
+            string p = (parent ?? "").ToLowerInvariant();
+            string kind = p.Contains("cpu") ? "CPU" : p.Contains("gpu") ? "GPU" : p.Contains("nvme") || p.Contains("hdd") || p.Contains("ssd") || p.Contains("storage") ? "Drive" :
+                          p.Contains("ram") || p.Contains("memory") || p.Contains("dimm") ? "Memory" : "Board";
+            string n = (sensor ?? "").Trim();
+            return n.StartsWith(kind, StringComparison.OrdinalIgnoreCase) ? n : kind + " · " + n;
         }
     }
 }

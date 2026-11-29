@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Windows: the hover card is now about half the screen: half the work area wide (600 DIP or more), up to 90% of its height, with 2 columns over 900 DIP wide and larger text (title 15 pt, body 11 pt).
+- Windows: the card lists up to the top 5 programs (was 3; 3 on a laptop-size screen, where the card must fit 90% of the height) for CPU, memory, each GPU and disk.
+- Windows: new Network list of the 5 programs with the most open connections, and each network adapter's download and upload speed.
+- Windows: new Temperature list of the 5 hottest sensors the PC exposes without admin rights (CPU, cores, GPU, drives with the hardware monitor).
+- Windows: per-core CPU bars and each drive's used space and busy time in the card.
+- Windows: a bigger "Last 24 hours" chart with CPU, memory, GPU and temperature; `history.csv` now also keeps memory and GPU, and older files still load.
+- All platforms: no more pink: memory is teal, network is indigo, and the heat colours and the dark theme's critical text end in red.
+
 ## 1.3.0 (2026-11-28)
 
 Windows right-click menu:

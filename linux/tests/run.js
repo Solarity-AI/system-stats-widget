@@ -543,7 +543,7 @@ for (const kind of ['hwmon input', 'thermal zone']) {
     }
     cr.$dispose();
     check('TC-259 contrast: a pinned light card draws with the light "Pinned" colour', drawn === '', drawn);
-    check('TC-259 contrast: dark mode unchanged', M.PALETTES.dark.warn === '#FCD34D' && M.PALETTES.dark.crit === '#FF8FA3' && M.PALETTES.dark.pinned === '#A78BFA');
+    check('TC-259 contrast: dark mode unchanged', M.PALETTES.dark.warn === '#FCD34D' && M.PALETTES.dark.crit === '#FCA5A5' && M.PALETTES.dark.pinned === '#A78BFA');
 }
 
 // TC-135: the colour is judged on the number shown.
@@ -599,7 +599,7 @@ check('fmt: gb has 1 decimal below 10', M.fmt.gb(0) === '0.0 GB' && M.fmt.gb(9.9
 check('netFrac: 0 -> 0, 1 Gbit/s -> 1, negative -> 0, unknown -> NaN',
     M.netFrac(0) === 0 && near(M.netFrac(125e6), 1, 1e-9) && M.netFrac(-5) === 0 && Number.isNaN(M.netFrac(NaN)));
 check('netFrac: grows with the rate', M.netFrac(1e3) < M.netFrac(1e6) && M.netFrac(1e6) < M.netFrac(1e8));
-check('tempColor: ends of the ramp and unknown', M.tempColor(20) === '#22D3EE' && M.tempColor(35) === '#22D3EE' && M.tempColor(95) === '#F43F5E' && M.tempColor(120) === '#F43F5E' && M.tempColor(NaN) === '#94A3B8');
+check('tempColor: ends of the ramp and unknown', M.tempColor(20) === '#22D3EE' && M.tempColor(35) === '#22D3EE' && M.tempColor(95) === '#EF4444' && M.tempColor(120) === '#EF4444' && M.tempColor(NaN) === '#94A3B8');
 check('tempColor: ramp stops are exact', M.tempColor(50).toUpperCase() === '#34D399' && M.tempColor(75).toUpperCase() === '#FACC15', M.tempColor(50));
 
 // ---------------------------------------------------------------- render PNGs with the real drawing code
