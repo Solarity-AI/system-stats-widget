@@ -604,6 +604,27 @@ namespace HwWidget
             return string.Join(", ", parts.ToArray());
         }
 
+        // The CPU value is "% Processor Utility" (Task Manager's number), which counts turbo and can read far above the time
+        // the CPU is busy. The card says the busy time first, so the ellipsis on a long CPU name never cuts it.
+        internal static string CpuSub(HwSnapshot s)
+        {
+            if (double.IsNaN(s.CpuBusyPercent)) return s.CpuName;
+            string sub = "Busy " + Fmt.Pct(s.CpuBusyPercent) + " · Utility counts turbo";
+            string name = ShortCpu(s.CpuName);
+            return name.Length == 0 ? sub : sub + " · " + name;
+        }
+
+        // "Intel(R) Core(TM) i7-10850H CPU @ 2.70GHz" -> "Intel Core i7-10850H": room for the busy time on a 2-column card.
+        internal static string ShortCpu(string name)
+        {
+            string n = (name ?? "").Replace("(R)", "").Replace("(TM)", "");
+            int at = n.IndexOf(" @ ", StringComparison.Ordinal);
+            if (at > 0) n = n.Substring(0, at);
+            if (n.EndsWith(" CPU", StringComparison.Ordinal)) n = n.Substring(0, n.Length - 4);
+            while (n.Contains("  ")) n = n.Replace("  ", " ");
+            return n.Trim();
+        }
+
         internal static List<Row> CardRows(HwSnapshot s, bool f, Palette p)
         {
             List<Row> rows = new List<Row>();
@@ -620,7 +641,7 @@ namespace HwWidget
             AddTop(r, s.Sensors, delegate(double c) { return Fmt.TempLong(c, f); });
             rows.Add(r);
 
-            r = new Row(); r.Title = "CPU"; r.Sub = s.CpuName; r.Value = Fmt.Pct(s.CpuPercent);
+            r = new Row(); r.Title = "CPU"; r.Sub = CpuSub(s); r.Value = Fmt.Pct(s.CpuPercent);
             r.Frac = s.CpuPercent / 100; r.A = CpuA; r.B = CpuB; r.ValueColor = ValueColor(Fmt.Level(s.CpuPercent, 75, 90), p); Heat(r, Fmt.Level(s.CpuPercent, 75, 90));
             r.ListTitle = "CPU · top programs";
             AddTop(r, s.TopCpu, Fmt.Pct);
