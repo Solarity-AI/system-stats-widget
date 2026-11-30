@@ -8,7 +8,7 @@
 - **Next action:** close or pause the busy program, open "Show all programs", or let the machine cool down.
 - **Evidence they need:** temperature, CPU, memory, GPU, disk and network now; the programs behind each; the last 24 hours.
 
-Hardest screen: the hover card on a 14" laptop (1536×912 DIP work area) with 2 GPUs, several drives and adapters.
+Hardest screen: the hover card on a 14" laptop (1536×960 DIP monitor, 1536×872 work area) with 2 GPUs, several drives and adapters.
 Then: the pill (normal, warm, hot, unknown), the "Show all programs" window, the alerts.
 
 ## Direction: "Solarity widget family"
@@ -18,16 +18,21 @@ capsule on the taskbar or the shared widget strip, and a card that opens on hove
 
 - The pill is a **row of metric cells**: temperature, CPU, RAM, then GPU or disk, then network. Each cell has its label,
   value and a thin bar. Warm values turn amber, critical values turn amber-to-red, so state never relies on colour alone.
-- **Card size (Windows):** exactly 80% of the work area of the pill's monitor wide (rounded to the DIP, no minimum;
-  only kept inside the work area less its margins, which never happens at 80%). It is as tall as its content, up to 90% of the work area. The size is recomputed for the
-  monitor and DPI the card opens on, and the card is kept on screen. GNOME and macOS keep their own card sizes.
+- **Card size (Windows):** a fixed 80% × 80% of the pill's monitor (rounded to the DIP, no minimum), kept inside the
+  work area less its margins: 1229 × 768 DIP on the 14" laptop, 2048 × 1152 on the 27" Dell, for short and long content
+  alike. The size is recomputed for the monitor and DPI the card opens on, and the card is kept on screen. GNOME and
+  macOS keep their own card sizes.
+- **Spare height:** the chart's frame grows into its column's spare height (under the meters on the left, or under both
+  columns), the snooze line and footer sit at the card's bottom, and what is still left stays at the bottom of a
+  column, never between the header and the content. Content that does not fit after every fitting step is clipped at
+  the footer, never drawn past the card's edge.
 - **2 columns from 760 DIP wide** (the 14" laptop included):
   - Left: the live meters, the per-core CPU bars, each drive's used space and busy time, and each adapter's speeds;
     on a short card also the chart.
   - Right: the top-5 lists. Each has a heading that says what it ranks: "CPU · top programs", "Temperature · hottest
     sensors", "Network · programs by open connections".
 - **1 column below 760 DIP:** each meter has its list beside it; with no lists the meters span the card.
-- **Fitting the height:** when the card would pass 90% of the work area, it gives up detail in this order:
+- **Fitting the height:** when the content would pass the card's height, it gives up detail in this order:
   1. the chart's frame shrinks from 132 to 90 DIP (never lower);
   2. the card turns compact (meters 50, list lines 18 at 14 px, the per-core bars a 1-row strip, drives and adapters
      1 line each) and the chart moves under the left column's meters;
@@ -35,7 +40,10 @@ capsule on the taskbar or the shared widget strip, and a card that opens on hove
   4. the drives and adapters, then the per-core strip, are dropped;
   5. only then do lists go under 5 lines, and last the chart goes.
 
-  On the laptop every list shows 5 (compact, the chart beside the meters). On the 27" Dell it shows everything, roomy.
+  When the lists were what did not fit, the per-core strip, then the drives and adapters, come back if they fit.
+  On the laptop the busiest content (6 lists) shows 4 lines a list, as before (5 need a 797 DIP card, the card is 768),
+  now with the per-core strip, drives and adapters kept; lighter content shows 5. Compact, the chart beside the
+  meters. On the 27" Dell every list shows 5 with everything, roomy.
 - **Honest labels:** Windows has no per-program network bytes without admin rights. The Network list therefore ranks
   programs by open connections and says so. The Disk list counts data read, which includes network downloads, and says so.
 - **Last 24 hours** (the card's bottom, full width, or under the left column on a short card): CPU, RAM, GPU and temperature (°C) on 1 shared 0–100 scale. It uses

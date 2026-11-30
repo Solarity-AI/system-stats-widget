@@ -433,12 +433,12 @@ namespace HwWidget
         }
 
         // ------------------------------------------------------------------ the hover card
-        // 80% of the screen: exactly 80% of the work area's width (rounded; only kept inside the work area less its margins),
-        // as tall as its content up to 90% of the work area's height. 2 columns from 760 DIP wide, the 14" laptop included (live meters,
-        // per-core CPU, drives, adapters and, when room is short, the chart on the left; the top-5 lists on the right),
-        // 1 column below (each list beside its meter).
-        public const float CardMargin = 14, TwoColumnsFrom = 760, CardMaxHFrac = 0.9f;
-        public const double CardWidthFrac = 0.8;   // the card's share of the work area's width
+        // 80% x 80% of the screen: exactly 80% of the monitor's width and 80% of its height (rounded; only kept inside the
+        // work area less its margins), the same size for short and long content: spare height makes the chart taller.
+        // 2 columns from 760 DIP wide, the 14" laptop included (live meters, per-core CPU, drives, adapters and, when room
+        // is short, the chart on the left; the top-5 lists on the right), 1 column below (each list beside its meter).
+        public const float CardMargin = 14, TwoColumnsFrom = 760;
+        public const double CardWidthFrac = 0.8;   // the card's share of the monitor's width and height
         public const float DefaultWorkW = 1536, DefaultWorkH = 912;   // the 14" laptop's work area, when none is given
         public const float Pad = 20, ColGap = 32, HeadH = 54, FootH = 34, NoteH = 24;
         // Roomy sizes (the 27" Dell), then compact ones (the laptop): meters, list lines, list headings, gaps.
@@ -465,19 +465,26 @@ namespace HwWidget
         }
 
         // The card's size and how much of each part fits (pure, unit-tested).
+        // H: the card's fixed height (= MaxH); ContentH: what its content needs, the chart's growth included (over H only
+        // when not even the last fit step fits: the rest is clipped).
         internal sealed class CardLayout
         {
-            public float W, H, MaxH; public int Columns, ListCap; public bool Cores, Details; public int Trend;   // 0 none, 1 smaller, 2 big
+            public float W, H, MaxH, ContentH; public int Columns, ListCap; public bool Cores, Details; public int Trend;   // 0 none, 1 smaller, 2 big
             public bool Compact, CoreStrip, MergeGpu, ChartLeft; public float Plot;   // Plot: the chart's frame height, 0 = no chart
         }
 
-        public static float CardWidth(float workW)
+        // The card's width in DIP: 80% of the monitor's width, at most the work area's less the margins.
+        public static float CardWidth(float monitorW, float workW)
         {
-            float w = (float)Math.Round(workW * CardWidthFrac, MidpointRounding.AwayFromZero);
+            float w = (float)Math.Round(monitorW * CardWidthFrac, MidpointRounding.AwayFromZero);
             return Math.Max(1f, Math.Min(w, workW - 2 * (CardMargin + 6)));   // 1 DIP only so a bitmap is never empty
         }
+        public static float CardWidth(float workW) { return CardWidth(workW, workW); }
 
-        // Most detail first; each step gives up a little until the card fits 90% of the work area's height. The chart and
+        // The card's height in DIP: the same rule on the monitor's and the work area's heights.
+        public static float CardHeight(float monitorH, float workH) { return CardWidth(monitorH, workH); }
+
+        // Most detail first; each step gives up a little until the card fits its height (80% of the monitor). The chart and
         // the spacing shrink, and the GPU lists merge, before any list goes under 5 lines.
         // { list lines, compact, merge GPU lists, per-core (2 bars, 1 strip, 0 none), drives and adapters, chart frame, chart on the left }
         static readonly int[][] FitSteps = {
@@ -488,7 +495,16 @@ namespace HwWidget
             new int[] { 4, 1, 1, 0, 0, 90, 1 }, new int[] { 3, 1, 1, 0, 0, 90, 1 }, new int[] { 2, 1, 1, 0, 0, 90, 1 },
             new int[] { 1, 1, 1, 0, 0, 90, 1 }, new int[] { 1, 1, 1, 0, 0, 0, 1 }, new int[] { 0, 1, 1, 0, 0, 0, 1 } };
 
+        // A work area that is the whole monitor (tests and renders).
         internal static CardLayout Layout(List<Row> rows, bool trend, bool note, float workW, float workH)
+        {
+            return Layout(rows, trend, note, workW, workH, workW, workH);
+        }
+
+        // monitorW/H: the pill's monitor, workW/H: its work area, in DIP. The card is H = MaxH tall whatever its content;
+        // the chart's frame grows into its column's spare height (the chart under the meters on the left, or under both
+        // columns), so what is still left sits at the bottom of a column.
+        internal static CardLayout Layout(List<Row> rows, bool trend, bool note, float monitorW, float monitorH, float workW, float workH)
         {
             bool lists = false;
             foreach (Row r in rows) if (r.Top.Count > 0) lists = true;
@@ -496,14 +512,33 @@ namespace HwWidget
             foreach (int[] st in FitSteps)
             {
                 CardLayout l = new CardLayout();
-                l.W = CardWidth(workW); l.MaxH = workH * CardMaxHFrac; l.Columns = lists && l.W >= TwoColumnsFrom ? 2 : 1;
+                l.W = CardWidth(monitorW, workW); l.MaxH = CardHeight(monitorH, workH); l.H = l.MaxH; l.Columns = lists && l.W >= TwoColumnsFrom ? 2 : 1;
                 l.ListCap = st[0]; l.Compact = st[1] == 1; l.MergeGpu = st[2] == 1;
                 l.Cores = st[3] > 0; l.CoreStrip = st[3] == 1; l.Details = st[4] == 1;
                 l.Plot = trend ? st[5] : 0; l.Trend = l.Plot >= TrendBigPlot ? 2 : l.Plot > 0 ? 1 : 0;
                 l.ChartLeft = st[6] == 1 && l.Columns == 2;
-                l.H = Height(rows, l, note);
+                l.ContentH = Height(rows, l, note);
                 best = l;
-                if (l.H <= l.MaxH) break;
+                if (l.ContentH <= l.MaxH) break;
+            }
+            // A step may have dropped the per-core strip or the drives and adapters when the lists were what did not fit:
+            // give them back (cores first) when the card still fits.
+            if (best.ContentH <= best.MaxH)
+                for (int k = 0; k < 2; k++)
+                {
+                    bool cores = best.Cores, strip = best.CoreStrip, details = best.Details;
+                    if (k == 0 && !best.Cores) { best.Cores = true; best.CoreStrip = best.Compact; }
+                    else if (k == 1 && !best.Details) best.Details = true;
+                    else continue;
+                    float h = Height(rows, best, note);
+                    if (h <= best.MaxH) best.ContentH = h;
+                    else { best.Cores = cores; best.CoreStrip = strip; best.Details = details; }
+                }
+            if (best.Plot > 0 && best.ContentH < best.H)
+            {
+                float avail = best.H - HeadH - (note ? NoteH : 0) - FootH;
+                float grow = best.ChartLeft ? avail - LeftColumnH(rows, best) : best.H - best.ContentH;
+                if (grow > 0) { best.Plot += grow; best.ContentH = Height(rows, best, note); }
             }
             return best;
         }
@@ -556,14 +591,21 @@ namespace HwWidget
             return res;
         }
 
+        // The left column's height in 2 columns: the meters and, when it sits there, the chart.
+        static float LeftColumnH(List<Row> rows, CardLayout l)
+        {
+            float left = 0;
+            foreach (Row r in rows) left += LeftH(r, l) + Gap(l);
+            if (l.ChartLeft) left += ChartH(l, ColumnW(l));
+            return left;
+        }
+
         static float Height(List<Row> rows, CardLayout l, bool note)
         {
             float body = 0, w = l.W - Pad * 2;
             if (l.Columns == 2)
             {
-                float left = 0, right = 0;
-                foreach (Row r in rows) left += LeftH(r, l) + Gap(l);
-                if (l.ChartLeft) left += ChartH(l, ColumnW(l));
+                float left = LeftColumnH(rows, l), right = 0;
                 foreach (Row r in ListRows(rows, l))
                 {
                     int n = Lines(r, l);
@@ -913,13 +955,20 @@ namespace HwWidget
 
         // note: a line above the footer, e.g. "Alerts snoozed until tomorrow 08:00"; null = none.
         // trend: the "Last 24 hours" chart above the note (or under the left column's meters); null or under 2 points = none.
-        // workW, workH: the work area of the pill's monitor in DIP.
+        // workW, workH: a work area in DIP that is the whole monitor (tests and renders).
         public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned, string note, TrendView trend, float workW, float workH)
+        {
+            return Card(s, fahrenheit, p, scale, pinned, note, trend, workW, workH, workW, workH);
+        }
+
+        // monitorW, monitorH: the pill's monitor, workW, workH: its work area, in DIP.
+        public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned, string note, TrendView trend,
+                                  float monitorW, float monitorH, float workW, float workH)
         {
             List<Row> rows = CardRows(s, fahrenheit, p);
             F(TitlePx, FontStyle.Bold); F(SectionPx, FontStyle.Bold); F(ValuePx, FontStyle.Bold); F(BodyPx, FontStyle.Regular); F(BodyPx, FontStyle.Bold);   // every tier on the first frame
             F(CompactPx, FontStyle.Regular); F(CompactPx, FontStyle.Bold);
-            CardLayout l = Layout(rows, HasTrend(trend), !string.IsNullOrEmpty(note), workW, workH);
+            CardLayout l = Layout(rows, HasTrend(trend), !string.IsNullOrEmpty(note), monitorW, monitorH, workW, workH);
             const float M = CardMargin;
             float W = l.W + M * 2, H = l.H + M * 2;
             Bitmap bmp = new Bitmap((int)Math.Ceiling(W * scale), (int)Math.Ceiling(H * scale), PixelFormat.Format32bppArgb);
@@ -954,6 +1003,10 @@ namespace HwWidget
                 y = card.Y + HeadH;
 
                 float gap = Gap(l), line = Line(l), head = ListHead(l);
+                // The note and the footer sit at the card's bottom edge; a card whose content does not fit even at the last
+                // fit step clips its body above them.
+                float footY = card.Bottom - FootH, noteY = footY - (string.IsNullOrEmpty(note) ? 0 : NoteH);
+                if (l.ContentH > l.H) g.SetClip(new RectangleF(card.X, y, card.Width, Math.Max(0, noteY - y)));
                 using (Pen sep = new Pen(p.Sep, 1f))
                 {
                     if (l.Columns == 2)
@@ -998,13 +1051,11 @@ namespace HwWidget
                     DrawTrend(g, x, y, w, trend, fahrenheit, p, l.Plot);
                     y += ChartH(l, w);
                 }
+                g.ResetClip();
                 if (!string.IsNullOrEmpty(note))
-                {
-                    Text(g, note, bf, p.Warn, new RectangleF(x, y + 2, w, NoteH - 2), StringAlignment.Near);
-                    y += NoteH;
-                }
+                    Text(g, note, bf, p.Warn, new RectangleF(x, noteY + 2, w, NoteH - 2), StringAlignment.Near);
                 Text(g, pinned ? "Click to unpin · right-click for options" : "Click to pin · right-click for options",
-                     bf, p.SubText, new RectangleF(x, y + 4, w, FootH - 10), StringAlignment.Near);
+                     bf, p.SubText, new RectangleF(x, footY + 4, w, FootH - 10), StringAlignment.Near);
             }
             return bmp;
         }
