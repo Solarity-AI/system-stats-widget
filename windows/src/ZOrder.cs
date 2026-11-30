@@ -77,6 +77,13 @@ namespace HwWidget
             return false;
         }
 
+        // Strip version 2: while the strip's host lays the pills out (managed), the pill keeps the spot the host gave it
+        // (kept) and its own slot search (slot: PillPoint past the obstacles) never runs; otherwise it places itself.
+        public static Point PillSpot(bool managed, Func<Point> kept, Func<Point> slot)
+        {
+            return managed ? kept() : slot();
+        }
+
         // Where the pill goes on a horizontal bar (the taskbar or the widget strip): right-aligned before rightLimit
         // (the notification area on the taskbar, the bar's own right edge in the strip), or at the saved offset,
         // centred vertically, then stepped left past other pills so none overlap.

@@ -41,7 +41,7 @@ namespace HwWidget
         volatile bool stopping;
         volatile bool cardOpen;   // the sampler reads the busiest processes only while the card is open
         volatile HwSnapshot last = new HwSnapshot();
-        bool dark = true, hover, pinned, hiddenForShell = true, mouseDown, dragging, inStrip;
+        bool dark = true, hover, pinned, hiddenForShell = true, mouseDown, dragging, inStrip, managed;
         float scale = 1f;
         string drawnKey;   // Painter.PillKey of the pill on screen
         int ticks, hoverTicks, leaveTicks, dragStartX, dragOrigX, trayLeft;
@@ -192,6 +192,7 @@ namespace HwWidget
             {
                 // A pill that would look the same in the same place is not drawn again.
                 string key = Painter.PillKey(cells, Palette.For(dark), scale, hover || dragging, cfg.Compact);
+                if (managed && !dragging) { SyncPlaced(); pos = Kept(Painter.PillSize(cells.Length, scale, cfg.Compact)); }   // the strip's host may have moved the pill
                 if (key != drawnKey || Placed.X != pos.X || Placed.Y != pos.Y)
                 {
                     using (Bitmap b = Painter.Pill(cells, Palette.For(dark), scale, hover || dragging, cfg.Compact)) Present(b, pos.X, pos.Y);
@@ -279,6 +280,7 @@ namespace HwWidget
         void OnTick(object sender, EventArgs e)
         {
             ticks++;
+            SyncPlaced();
             if (ticks % Watchdog.BeatTicks == 1) Watchdog.Beat();   // the watchdog's sign that the UI thread still runs
             if (ticks % 4 == 0) Housekeep(); else KeepAboveTaskbar();
             HoverLogic();
@@ -298,6 +300,10 @@ namespace HwWidget
             Native.RECT sr = new Native.RECT();
             inStrip = strip != IntPtr.Zero && Native.GetWindowRect(strip, out sr) && sr.Width > 0 && sr.Height > 0;
             if (inStrip) tb = sr;
+            // A version 2 strip host places every pill: then this widget only draws, and never moves its pill itself.
+            managed = inStrip && SolarityWidgets.Strip.Managed(strip);
+            if (managed) { SolarityWidgets.Strip.Join(Handle, "hw"); trayLeft = tb.Right; }   // trayLeft: the drag's right limit
+            else SolarityWidgets.Strip.Leave(Handle);
             bool hide = !inStrip && (tray == IntPtr.Zero || !Native.GetWindowRect(tray, out tb));
             if (!hide)
             {
@@ -311,7 +317,7 @@ namespace HwWidget
                 if (!hide && !mouseDown)
                 {
                     Size sz = Painter.PillSize(CurrentCells().Length, scale, cfg.Compact);
-                    pos = Target(tray, sz);
+                    pos = ZOrder.PillSpot(managed, delegate { return Kept(sz); }, delegate { return Target(tray, sz); });
                 }
             }
             if (hide != hiddenForShell)
@@ -375,6 +381,22 @@ namespace HwWidget
         static string ProcessName(uint pid)
         {
             try { using (Process p = Process.GetProcessById((int)pid)) return p.ProcessName; } catch { return ""; }
+        }
+
+        // Managed: where the pill draws a bitmap of size sz, its right edge where the strip's host put it.
+        Point Kept(Size sz)
+        {
+            int x, y;
+            SolarityWidgets.Strip.Keep(Handle, sz.Width, sz.Height, out x, out y);
+            return new Point(x, y);
+        }
+
+        // Managed: the host moves the pill, so hover, the card and the next draw read its live rect.
+        void SyncPlaced()
+        {
+            if (!managed || dragging || !IsHandleCreated) return;
+            Native.RECT r;
+            if (Native.GetWindowRect(Handle, out r) && r.Width > 0 && r.Height > 0) Placed = new Rectangle(r.Left, r.Top, r.Width, r.Height);
         }
 
         Point Target(IntPtr tray, Size sz)
@@ -478,6 +500,7 @@ namespace HwWidget
         void PillMouseDown(object sender, MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
+            SyncPlaced();   // managed: the host may have moved the pill since the last tick
             mouseDown = true; dragging = false;
             dragStartX = Cursor.Position.X; dragOrigX = Placed.X;
         }
@@ -486,7 +509,11 @@ namespace HwWidget
         {
             if (!mouseDown) return;
             int dx = Cursor.Position.X - dragStartX;
-            if (!dragging && ZOrder.DragStarts(dx, scale, tb.Height > tb.Width)) { dragging = true; card.HideQuiet(); pinned = false; }
+            if (!dragging && ZOrder.DragStarts(dx, scale, tb.Height > tb.Width))
+            {
+                dragging = true; card.HideQuiet(); pinned = false;
+                if (managed) SolarityWidgets.Strip.Dragging(Handle, true);   // the host leaves it alone and keeps its slot
+            }
             if (!dragging || tb.Height > tb.Width) return;
             int gap = (int)Math.Round(6 * scale);
             int x = Math.Max(tb.Left + gap, Math.Min(trayLeft - gap - Placed.Width, dragOrigX + dx));
@@ -503,6 +530,8 @@ namespace HwWidget
             if (dragging)
             {
                 dragging = false;
+                // Managed: the drop point sets the pills' order (saved by the strip), not a position.
+                if (managed) { SolarityWidgets.Strip.Dropped(Handle); Redraw(); return; }
                 cfg.OffsetFromRight = (int)Math.Round((tb.Right - Placed.X) / scale);
                 cfg.Save();
                 Redraw();
@@ -701,6 +730,7 @@ namespace HwWidget
             stopping = true; wake.Set(); tick.Stop();
             if (fgHook != IntPtr.Zero) { Native.UnhookWinEvent(fgHook); fgHook = IntPtr.Zero; }
             try { if (worker != null) worker.Join(2000); } catch { }
+            SolarityWidgets.Strip.Leave(Handle);   // the strip's host closes the gap the pill leaves
             card.HideQuiet(); HideQuiet();
             foreach (BarPill p in extras) p.HideQuiet();
             if (procView != null && !procView.IsDisposed) procView.Close();
@@ -710,6 +740,7 @@ namespace HwWidget
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             stopping = true; wake.Set();
+            if (IsHandleCreated) SolarityWidgets.Strip.Leave(Handle);
             base.OnFormClosing(e);
         }
     }

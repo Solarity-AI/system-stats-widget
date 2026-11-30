@@ -268,6 +268,61 @@ namespace HwWidget
             }
             WatchdogChecks(check);
             EveryTaskbarChecks(check);
+            StripV2Checks(check);
+        }
+
+        // TC-314/TC-315: strip version 2, the strip's host places every pill (WidgetStrip.cs). Pure helpers and a fake
+        // strip window only: the self-test never joins, keeps or re-lays out a pill on the real strip.
+        static void StripV2Checks(Action<string, bool> check)
+        {
+            SolarityWidgets.Strip.RECT strip = new SolarityWidgets.Strip.RECT(); strip.Left = 0; strip.Top = 0; strip.Right = 3840; strip.Bottom = 90;
+            check("TC-314 strip v2 gap: 6 DIP is 14 px on a 90 px strip (225%) and 6 px at 100%", SolarityWidgets.Strip.Gap(90) == 14 && SolarityWidgets.Strip.Gap(40) == 6);
+            int[][] at = SolarityWidgets.Strip.Pack(strip, new int[] { 200, 300, 100 }, new int[] { 72, 72, 60 });
+            check("TC-314 strip v2 pack: right to left from the strip's right edge, 1 gap apart, centred vertically",
+                at.Length == 3 && at[0][0] == 3626 && at[0][1] == 9 && at[1][0] == 3312 && at[1][1] == 9 && at[2][0] == 3198 && at[2][1] == 15);
+            int[][] wider = SolarityWidgets.Strip.Pack(strip, new int[] { 260, 300, 100 }, new int[] { 72, 72, 60 });
+            check("TC-314 strip v2 pack: a wider pill keeps its right edge and moves only the pills to its left",
+                wider[0][0] + 260 == at[0][0] + 200 && wider[1][0] == at[1][0] - 60 && wider[2][0] == at[2][0] - 60);
+            check("TC-314 strip v2 pack: no pills, nothing to place", SolarityWidgets.Strip.Pack(strip, new int[0], new int[0]).Length == 0);
+            string[] def = SolarityWidgets.Strip.ParseOrder(null);
+            check("TC-315 strip v2 order: no saved Order gives the default order, hw 7th from the right",
+                string.Join(",", def) == string.Join(",", SolarityWidgets.Strip.DefaultOrder) && SolarityWidgets.Strip.Rank("hw", def) == 6);
+            string[] own = SolarityWidgets.Strip.ParseOrder(" HW, ci ,,hw,claude ");
+            check("TC-315 strip v2 order: a saved Order is trimmed, lower case, each id once; a missing id goes last",
+                string.Join(",", own) == "hw,ci,claude" && SolarityWidgets.Strip.Rank("hw", own) == 0 && SolarityWidgets.Strip.Rank("fleet", own) == 3);
+            check("TC-315 strip v2: this copy of WidgetStrip.cs is version 2", SolarityWidgets.Strip.Version == 2);
+
+            // A fake strip window: only a host of version 2 or later lays the pills out.
+            NativeWindow fake = new NativeWindow();
+            fake.CreateHandle(new CreateParams());
+            try
+            {
+                bool none = !SolarityWidgets.Strip.Managed(fake.Handle) && !SolarityWidgets.Strip.Managed(IntPtr.Zero);
+                FakeStrip.SetPropW(fake.Handle, "SolarityLayout", new IntPtr(1));
+                bool v1 = !SolarityWidgets.Strip.Managed(fake.Handle);
+                FakeStrip.SetPropW(fake.Handle, "SolarityLayout", new IntPtr(2));
+                bool v2 = SolarityWidgets.Strip.Managed(fake.Handle);
+                FakeStrip.RemovePropW(fake.Handle, "SolarityLayout");
+                check("TC-315 strip v2: a strip is managed only when its host sets SolarityLayout 2 (none or 1: the old placement)", none && v1 && v2);
+            }
+            finally { fake.DestroyHandle(); }
+
+            // The placement path: managed keeps the host's spot and never runs the pill's own slot search; not managed
+            // runs only the slot search (PillPoint past other pills, as before).
+            int keeps = 0, slots = 0;
+            Point m = ZOrder.PillSpot(true, delegate { keeps++; return new Point(3626, 9); }, delegate { slots++; return new Point(1, 1); });
+            check("TC-314 strip v2 placement: managed uses Strip.Keep's spot and never its own slot code", keeps == 1 && slots == 0 && m == new Point(3626, 9));
+            keeps = 0; slots = 0;
+            Point u = ZOrder.PillSpot(false, delegate { keeps++; return new Point(3626, 9); }, delegate { slots++; return new Point(1, 1); });
+            check("TC-314 strip v2 placement: not managed (v1 host or the taskbar) uses its own slot code, never Keep", keeps == 0 && slots == 1 && u == new Point(1, 1));
+        }
+
+        static class FakeStrip
+        {
+            [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+            public static extern bool SetPropW(IntPtr hWnd, string name, IntPtr data);
+            [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+            public static extern IntPtr RemovePropW(IntPtr hWnd, string name);
         }
 
         // "Show on every taskbar": where a pill on another monitor's taskbar goes, and 1 pill per taskbar.
