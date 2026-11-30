@@ -101,6 +101,6 @@ Colours live in `windows/src/Render.cs` (`Palette`, `Painter`), `linux/.../model
 
 ## Taste
 
-- Owner: the hover card must be big enough to read (80% of the screen wide, since 2026-11-29; was half), with the top 5 programs everywhere.
+- Owner: the hover card must be big enough to read (80% of the screen wide, since 2026-11-29; was half), with the top programs in every list: 5 lines where the card has room (a 1440 px tall screen), 4 on a laptop-sized screen (960 DIP), where 5 would need a 797 DIP card and the 80% card is 768.
 - Owner: no pink or magenta anywhere.
 - Owner: the card must open and close in under 1 s.
