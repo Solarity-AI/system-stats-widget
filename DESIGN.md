@@ -18,8 +18,8 @@ capsule on the taskbar or the shared widget strip, and a card that opens on hove
 
 - The pill is a **row of metric cells**: temperature, CPU, RAM, then GPU or disk, then network. Each cell has its label,
   value and a thin bar. Warm values turn amber, critical values turn amber-to-red, so state never relies on colour alone.
-- **Card size (Windows):** 50% of the work area of the pill's monitor wide, at least 600 DIP and never wider than the
-  work area less its margins. It is as tall as its content, up to 90% of the work area. The size is recomputed for the
+- **Card size (Windows):** exactly 80% of the work area of the pill's monitor wide (rounded to the DIP, no minimum;
+  only kept inside the work area less its margins, which never happens at 80%). It is as tall as its content, up to 90% of the work area. The size is recomputed for the
   monitor and DPI the card opens on, and the card is kept on screen. GNOME and macOS keep their own card sizes.
 - **2 columns from 760 DIP wide** (the 14" laptop included):
   - Left: the live meters, the per-core CPU bars, each drive's used space and busy time, and each adapter's speeds;
@@ -93,6 +93,6 @@ Colours live in `windows/src/Render.cs` (`Palette`, `Painter`), `linux/.../model
 
 ## Taste
 
-- Owner: the hover card must be big enough to read (about half the screen), with the top 5 programs everywhere.
+- Owner: the hover card must be big enough to read (80% of the screen wide, since 2026-11-29; was half), with the top 5 programs everywhere.
 - Owner: no pink or magenta anywhere.
 - Owner: the card must open and close in under 1 s.
