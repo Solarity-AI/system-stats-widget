@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows: the hover card is a fixed 80% × 80% of the monitor (1229 × 768 DIP on a 14" laptop, 2048 × 1152 on a 27" screen), kept inside the work area; the chart grows into the spare height, the footer sits at the bottom, and content that does not fit is clipped, never drawn past the edge.
 - Windows: the hover card is now 80% of the screen wide (exactly 80% of the work area, was half with a 600 DIP minimum), so long lines get more room and the laptop's chart is bigger.
 - Windows: the hover card shows the CPU's busy time beside its value ("Busy 37% · Utility counts turbo"), since the value counts turbo and can read well above it.
 

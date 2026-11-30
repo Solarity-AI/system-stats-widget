@@ -110,7 +110,12 @@ namespace HwWidget
             using (Bitmap plain = Painter.Card(Fake("normal"), false, dp, 1f, false, null))
             using (Bitmap with = Painter.Card(Fake("normal"), false, dp, 1f, false, null, v))
             using (Bitmap single = Painter.Card(Fake("normal"), false, dp, 1f, false, null, one))
-                check("card: the big chart adds 226 DIP; under 2 averages it is left out", with.Height - plain.Height == (int)Painter.TrendBigH && single.Height == plain.Height && !Painter.HasTrend(null));
+            {
+                List<Painter.Row> cr = Painter.CardRows(Fake("normal"), false, dp);
+                Painter.CardLayout cw = Painter.Layout(cr, true, false, 1536, 912), cn = Painter.Layout(cr, false, false, 1536, 912);
+                check("card: the chart fills the card's spare height (frame " + cw.Plot + " DIP) and the card keeps its fixed height; under 2 averages it is left out",
+                    with.Height == plain.Height && single.Height == plain.Height && cw.Plot >= 90 && cn.Plot == 0 && !Painter.HasTrend(null));
+            }
 
             // The file: old, future, out-of-order and damaged rows are dropped on load and the file is rewritten.
             string box = NewBox("trend");

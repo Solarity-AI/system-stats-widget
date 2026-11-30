@@ -261,7 +261,11 @@ namespace HwWidget
             check("toast: the notification text is escaped and names HW Widget", xml.Contains("A &lt;b&gt; &amp; &quot;c&quot;") && xml.Contains("x&apos;y") && xml.Contains("placement=\"attribution\">HW Widget<") && xml.Contains("launch=\"" + AppInfo.HomeUrl + "\""));
             using (Bitmap plain = Painter.Card(Fake("normal"), false, dp, 1f, false))
             using (Bitmap noted = Painter.Card(Fake("normal"), false, dp, 1f, false, "Alerts snoozed until tomorrow 08:00"))
-                check("card: a snooze line adds 24 DIP above the footer", noted.Height - plain.Height == (int)Painter.NoteH);
+            {
+                List<Painter.Row> nr = Painter.CardRows(Fake("normal"), false, dp);
+                float ph = Painter.Layout(nr, false, false, 1536, 912).ContentH, nh = Painter.Layout(nr, false, true, 1536, 912).ContentH;
+                check("card: a snooze line adds 24 DIP above the footer; the card keeps its fixed height", noted.Height == plain.Height && Math.Abs(nh - ph - Painter.NoteH) < 0.01f);
+            }
             WatchdogChecks(check);
             EveryTaskbarChecks(check);
         }
