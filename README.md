@@ -55,7 +55,8 @@ height, in 2 columns from 760 DIP wide (a 14" laptop included). It lists the **5
 Memory (private working set, as Task Manager shows it), each GPU (busiest engine) and Disk, the **5 hottest sensors**
 and the **5 programs with the most open connections**, plus per-core CPU bars, each drive's used space and busy time and
 each network adapter's speeds. On a laptop-size screen the rows get compact, the chart moves beside the meters and
-the GPUs share 1 list, so every list still shows 5.
+the GPUs share 1 list, so every list still shows 5. The CPU value is Task Manager's "% Processor Utility", which
+counts turbo, so the card also shows the busy time ("Busy 37% · Utility counts turbo").
 Windows has no per-process network counter without admin rights, so the Disk list ranks apps by the data they read,
 which counts disk reads and network downloads together, and the Network list ranks programs by open connections
 (established TCP connections and UDP endpoints); both say so.
@@ -164,7 +165,7 @@ Each command removes the widget, its startup entry and its settings. Run it from
 
 | Platform | Command | What it checks |
 | --- | --- | --- |
-| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 199 sensor, helper, install, layout, card-size, formatting, busiest-process, connection, hottest-sensor, full-screen, contrast, accessibility, alert, snooze, watchdog, every-taskbar, history chart, program list and settings reload checks |
+| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 200 sensor, helper, install, layout, card-size, formatting, busiest-process, connection, hottest-sensor, full-screen, contrast, accessibility, alert, snooze, watchdog, every-taskbar, history chart, program list and settings reload checks |
 | Windows | `windows\tests\scripts-test.ps1` | 52 build, install, uninstall and release-zip checks (folder names with brackets, spaces, parentheses, `&`, `^`, `%41`, `!` and non-ASCII letters; a fresh self-test report; the Startup shortcut; rollback of a build that fails its self-test or exits with any other code; the Task Scheduler install; the uninstaller's cleanup when the widget can't remove itself; the release zip and its checksum) |
 | Windows | `powershell -File tools\package.ps1` | Builds the release download in `dist\`: `hw-widget-windows.zip`, `SHA256SUMS.txt` and `release-notes.md`; fails when `AppInfo.Version`, the newest CHANGELOG version and the tag differ |
 | Windows | `windows\bin\HWWidget.exe --render <dir> [<w>x<h>]` / `--probe <secs> <csv>` / `--cost <secs> <report> [card <w> <h> <scale>]` | PNG renders of every state, or of the hover card at 100% and 150% for a work area of w×h DIP / live sensor log / the widget's own CPU use while sampling |

@@ -24,7 +24,8 @@ namespace HwWidget
     {
         public DateTime TakenUtc = DateTime.UtcNow;
         public string CpuName = "";
-        public double CpuPercent = double.NaN;
+        public double CpuPercent = double.NaN;     // "% Processor Utility" (counts turbo, like Task Manager)
+        public double CpuBusyPercent = double.NaN; // "% Processor Time": busy time without turbo; NaN when CpuPercent already is busy time
         public double CpuTempC = double.NaN;
         public string CpuTempSource = "";
         public string CpuTempHint = "";            // why there is no CPU temperature, shown in the card
@@ -248,7 +249,7 @@ namespace HwWidget
 
         sealed class Adapter { public uint Handle; public string Luid; public string Name; public bool Integrated; public bool Software; }
 
-        IntPtr query, cCpu, cGpu, cGpuMem, cZone, cDisk, cRx, cTx;
+        IntPtr query, cCpu, cCpuBusy, cGpu, cGpuMem, cZone, cDisk, cRx, cTx;
         readonly string cpuName;
         // Ages come from a monotonic clock: a wall-clock step back (time sync, manual change) can't freeze a re-read.
         static readonly System.Diagnostics.Stopwatch Mono = System.Diagnostics.Stopwatch.StartNew();
@@ -281,6 +282,7 @@ namespace HwWidget
                 {
                     cCpu = Add(@"\Processor Information(_Total)\% Processor Utility");
                     if (cCpu == IntPtr.Zero) cCpu = Add(@"\Processor(_Total)\% Processor Time");
+                    else cCpuBusy = Add(@"\Processor Information(_Total)\% Processor Time");   // shown beside Utility in the card
                     cGpu = Add(@"\GPU Engine(*)\Utilization Percentage");
                     cGpuMem = Add(@"\GPU Adapter Memory(*)\Dedicated Usage");
                     cZone = Add(@"\Thermal Zone Information(*)\High Precision Temperature");
@@ -326,6 +328,11 @@ namespace HwWidget
             {
                 double c = Pdh.ReadOne(cCpu, Pdh.FMT_DOUBLE | Pdh.FMT_NOCAP100);
                 if (!double.IsNaN(c)) s.CpuPercent = Math.Max(0, Math.Min(100, c));
+                if (cCpuBusy != IntPtr.Zero)
+                {
+                    double b = Pdh.ReadOne(cCpuBusy, Pdh.FMT_DOUBLE);
+                    if (!double.IsNaN(b)) s.CpuBusyPercent = Math.Max(0, Math.Min(100, b));
+                }
             }
             catch { }
 

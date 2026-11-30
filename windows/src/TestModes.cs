@@ -27,7 +27,7 @@ namespace HwWidget
             if (kind == "unknown") return s;
             bool hot = kind == "hot";
             s.CpuTempC = hot ? 93 : 61; s.CpuTempSource = "ACPI thermal zone CPUZ";
-            s.CpuPercent = hot ? 96 : 23; s.RamPercent = hot ? 91 : 58; s.RamUsedGB = hot ? 29.1 : 18.6; s.RamTotalGB = 31.8;
+            s.CpuPercent = hot ? 96 : 23; s.CpuBusyPercent = hot ? 81 : 15; s.RamPercent = hot ? 91 : 58; s.RamUsedGB = hot ? 29.1 : 18.6; s.RamTotalGB = 31.8;
             s.DiskPercent = hot ? 99 : 4; s.NetDownBps = hot ? 48e6 : 182e3; s.NetUpBps = hot ? 2.1e6 : 21e3;
             GpuInfo g = new GpuInfo(); g.Name = "NVIDIA Quadro RTX 4000 with Max-Q Design"; g.Percent = hot ? 97 : 12; g.TempC = hot ? 86 : 51; g.MemUsedGB = hot ? 7.4 : 1.2;
             GpuInfo i = new GpuInfo(); i.Name = "Intel(R) UHD Graphics"; i.Integrated = true; i.Percent = hot ? 40 : 3; i.MemUsedGB = 0.1;
@@ -515,11 +515,14 @@ namespace HwWidget
                 topRows[5].Sub.Contains("apps by data read"));
             check("card: the 5 programs with the most connections under Network, said honestly", topRows[6].Top.Count == 5 && topRows[6].Top[0][0] == "chrome" && topRows[6].Top[0][1] == "48 connections" &&
                 topRows[6].Top[4][1] == "1 connection" && topRows[6].ListTitle == "Network · programs by open connections" && topRows[6].Sub.Contains("apps by open connections"));
+            HwSnapshot noBusy = Fake("top"); noBusy.CpuBusyPercent = double.NaN;
+            check("card: CPU says its busy time first, beside Utility, and only the name without it", topRows[1].Value == "23%" &&
+                topRows[1].Sub == "Busy 15% · Utility counts turbo · Intel Core i7-10850H" && Painter.ShortCpu("Intel(R) Core(TM) Ultra 7 258V") == "Intel Core Ultra 7 258V" && Painter.CardRows(noBusy, false, Palette.For(true))[1].Sub == noBusy.CpuName);
             check("card: the 5 hottest sensors under Temperature", topRows[0].Top.Count == 5 && topRows[0].Top[0][0].StartsWith("GPU") && topRows[0].Top[0][1] == "66°C" && topRows[0].ListTitle == "Temperature · hottest sensors");
             check("card: per-core CPU, each drive and each adapter", topRows[1].Cores.Length == 16 && topRows[5].Details.Count == 2 && topRows[5].Details[0].Value == "402 of 476 GB used · 4% busy" &&
                 topRows[5].Details[1].Value == "1720 of 1863 GB used" && topRows[6].Details.Count == 2 && topRows[6].Details[0].Value.StartsWith("↓ " + Fmt.Rate(176e3)));
             string topSaid = Painter.CardAccessibleText(Fake("top"), false);
-            check("a11y: the card reads the busiest processes, hottest sensors and connections", topSaid.Contains("CPU 23% (Intel(R) Core(TM) i7-10850H CPU @ 2.70GHz), top: chrome 9%, Code 6%, MsMpEng 2%, Teams 2%, explorer 1%") &&
+            check("a11y: the card reads the busiest processes, hottest sensors and connections", topSaid.Contains("CPU 23% (Busy 15%, Utility counts turbo, Intel Core i7-10850H), top: chrome 9%, Code 6%, MsMpEng 2%, Teams 2%, explorer 1%") &&
                 topSaid.Contains("top: OneDrive 5.9 MB/s") && topSaid.Contains("hottest: GPU") && topSaid.Contains("by connections: chrome 48 connections"));
             SizeRuleChecks(check);
             // TC-232 (QA-13): a VM's own network adapters count; the host's Hyper-V switch adapter and other virtual adapters don't.

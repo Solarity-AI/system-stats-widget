@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows: the hover card shows the CPU's busy time beside its value ("Busy 37% · Utility counts turbo"), since the value counts turbo and can read well above it.
+
 ## 1.4.0 (2026-11-28)
 
 - Windows: the hover card is now about half the screen: half the work area wide (600 DIP or more), up to 90% of its height, with 2 columns from 760 DIP wide (a 14" laptop included) and larger text (title 15 pt, body 11 pt).
