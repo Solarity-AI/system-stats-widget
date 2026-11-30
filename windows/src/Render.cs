@@ -300,6 +300,12 @@ namespace HwWidget
         }
 
         static readonly StringFormat[] formats = new StringFormat[3];   // by StringAlignment: Near, Center, Far
+        // Test only (null in the widget): when set, every text cut short by its box (drawn with an ellipsis) is added, and
+        // Longest keeps the widest text drawn.
+        internal static List<string> Trimmed;
+        internal static string Longest = "";
+        static float longestW;
+        internal static void TrackTrims() { Trimmed = new List<string>(); Longest = ""; longestW = 0; }
         static void Text(Graphics g, string s, Font f, Color c, RectangleF r, StringAlignment h)
         {
             StringFormat sf = formats[(int)h];
@@ -312,6 +318,12 @@ namespace HwWidget
                 formats[(int)h] = sf; FormatsMade++;
             }
             using (SolidBrush b = new SolidBrush(c)) g.DrawString(s, f, b, r, sf);
+            if (Trimmed != null && !string.IsNullOrEmpty(s))
+            {
+                float full = g.MeasureString(s, f, new SizeF(100000f, 1000f), sf).Width;
+                if (full > r.Width + 0.5f) Trimmed.Add(s);
+                if (full > longestW) { longestW = full; Longest = s; }
+            }
         }
 
         static void Bar(Graphics g, RectangleF r, double frac, Color a, Color b, Palette p)
@@ -421,11 +433,12 @@ namespace HwWidget
         }
 
         // ------------------------------------------------------------------ the hover card
-        // About half the screen: 50% of the work area's width (600 DIP or more, never past the work area), as tall as its
-        // content up to 90% of the work area's height. 2 columns from 760 DIP wide, the 14" laptop included (live meters,
+        // 80% of the screen: exactly 80% of the work area's width (rounded; only kept inside the work area less its margins),
+        // as tall as its content up to 90% of the work area's height. 2 columns from 760 DIP wide, the 14" laptop included (live meters,
         // per-core CPU, drives, adapters and, when room is short, the chart on the left; the top-5 lists on the right),
         // 1 column below (each list beside its meter).
-        public const float CardMinW = 600, CardMargin = 14, TwoColumnsFrom = 760, CardMaxHFrac = 0.9f;
+        public const float CardMargin = 14, TwoColumnsFrom = 760, CardMaxHFrac = 0.9f;
+        public const double CardWidthFrac = 0.8;   // the card's share of the work area's width
         public const float DefaultWorkW = 1536, DefaultWorkH = 912;   // the 14" laptop's work area, when none is given
         public const float Pad = 20, ColGap = 32, HeadH = 54, FootH = 34, NoteH = 24;
         // Roomy sizes (the 27" Dell), then compact ones (the laptop): meters, list lines, list headings, gaps.
@@ -460,8 +473,8 @@ namespace HwWidget
 
         public static float CardWidth(float workW)
         {
-            float w = Math.Max(CardMinW, workW * 0.5f);
-            return Math.Max(200, Math.Min(w, workW - 2 * (CardMargin + 6)));
+            float w = (float)Math.Round(workW * CardWidthFrac, MidpointRounding.AwayFromZero);
+            return Math.Max(1f, Math.Min(w, workW - 2 * (CardMargin + 6)));   // 1 DIP only so a bitmap is never empty
         }
 
         // Most detail first; each step gives up a little until the card fits 90% of the work area's height. The chart and

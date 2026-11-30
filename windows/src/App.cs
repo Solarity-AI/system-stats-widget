@@ -460,7 +460,7 @@ namespace HwWidget
             string spoken = Painter.CardAccessibleText(last, cfg.Fahrenheit);
             if (Painter.HasTrend(tv)) spoken += ", last 24 hours: " + Painter.TrendPeak(tv, cfg.Fahrenheit).Replace(" · ", ", ").ToLowerInvariant();
             if (spoken != card.AccessibleName) { card.AccessibleName = spoken; card.Text = "HW Widget details: " + spoken; }
-            // The card is sized from the work area of the monitor the pill is on, in DIP (half its width, up to 90% of
+            // The card is sized from the work area of the monitor the pill is on, in DIP (80% of its width, up to 90% of
             // its height), so a monitor or DPI change gives the new size at the next draw.
             float workW = (work.Right - work.Left) / scale, workH = (work.Bottom - work.Top) / scale;
             using (Bitmap b = Painter.Card(last, cfg.Fahrenheit, Palette.For(dark), scale, pinned, SnoozeNote(), tv, workW, workH))

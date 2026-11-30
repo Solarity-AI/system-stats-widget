@@ -1,4 +1,4 @@
-﻿// HW Widget for Windows - checks and renders for the half-screen hover card: its size rule, the top-5 lists,
+﻿// HW Widget for Windows - checks and renders for the 80%-of-screen hover card: its size rule, the top-5 lists,
 // per-core CPU, drives, adapters, connections and the hottest sensors.
 using System;
 using System.Collections.Generic;
@@ -17,15 +17,28 @@ namespace HwWidget
 
         static void SizeRuleChecks(Action<string, bool> check)
         {
-            check("size: the card is half the work area wide, 600 DIP or more, never wider than the work area",
-                Painter.CardWidth(1536) == 768 && Painter.CardWidth(2560) == 1280 && Painter.CardWidth(1000) == 600 &&
-                Painter.CardWidth(500) == 500 - 2 * (Painter.CardMargin + 6));
+            check("size: the card is exactly 80% of the work area wide (rounded), no minimum, never wider than the work area less its margins",
+                Painter.CardWidth(1536) == 1229 && Painter.CardWidth(2560) == 2048 && Painter.CardWidth(1920) == 1536 &&
+                Painter.CardWidth(1000) == 800 && Painter.CardWidth(500) == 400 && Painter.CardWidth(100) == 100 - 2 * (Painter.CardMargin + 6));
             TrendView tv = FakeTrend(false).View(FakeNow);
             List<Painter.Row> rows = Painter.CardRows(Fake("top"), false, Palette.For(true));
             foreach (float[] wa in WorkAreas)
             {
                 Painter.CardLayout l = Painter.Layout(rows, true, false, wa[0], wa[1]);
                 string where = wa[0] + "x" + wa[1];
+                int want = (int)Math.Round(wa[0] * 0.8, MidpointRounding.AwayFromZero);
+                using (Bitmap b1 = Painter.Card(Fake("top"), false, Palette.For(true), 1f, false, null, tv, wa[0], wa[1]))
+                    check("size " + where + " at 100%: the card is round(0.8 x " + wa[0] + ") = " + want + " px wide, the bitmap that plus its 2 x 14 px shadow margin (" + b1.Width + " px)",
+                        l.W == want && b1.Width == want + 2 * (int)Painter.CardMargin);
+                foreach (string k in new string[] { "top", "hot" })
+                {
+                    Painter.TrackTrims();
+                    using (Painter.Card(Fake(k), false, Palette.For(true), 1f, k == "hot", null, FakeTrend(k == "hot").View(FakeNow), wa[0], wa[1])) { }
+                    List<string> cut = Painter.Trimmed; string longest = Painter.Longest;
+                    Painter.Trimmed = null;
+                    check("text " + where + " " + k + ": every line is drawn whole, no ellipsis (longest: \"" + longest + "\")" + (cut.Count > 0 ? " cut: " + string.Join(" | ", cut.ToArray()) : ""),
+                        cut.Count == 0 && longest.Length > 0);
+                }
                 check("size " + where + ": the card stays under 90% of the work area's height (" + l.H + " of " + l.MaxH + " DIP)", l.H <= wa[1] * 0.9f && l.MaxH == wa[1] * 0.9f);
                 foreach (float sc in new float[] { 1f, 1.5f })
                     using (Bitmap b = Painter.Card(Fake("top"), false, Palette.For(true), sc, false, null, tv, wa[0], wa[1]))
@@ -33,7 +46,7 @@ namespace HwWidget
                             b.Width == (int)Math.Ceiling((l.W + 2 * Painter.CardMargin) * sc) && b.Height == (int)Math.Ceiling((l.H + 2 * Painter.CardMargin) * sc));
             }
             Painter.CardLayout laptop = Painter.Layout(rows, true, false, 1536, 912), dell = Painter.Layout(rows, true, false, 2560, 1392);
-            Painter.CardLayout narrow = Painter.Layout(rows, true, false, 1500, 912);
+            Painter.CardLayout narrow = Painter.Layout(rows, true, false, 900, 912);
             check("size: 2 columns from 760 DIP (laptop and Dell), 1 column below", laptop.Columns == 2 && dell.Columns == 2 && narrow.W < 760 && narrow.Columns == 1);
             check("size: on the Dell every list shows 5, with per-core bars, drives, adapters and the big chart", dell.ListCap == 5 && dell.Cores && dell.Details && dell.Trend == 2 && !dell.Compact);
             check("size: on the laptop every list shows 5, compact, with the per-core strip, drives, adapters and the chart beside the meters (" + laptop.Plot + " DIP)",
@@ -51,6 +64,14 @@ namespace HwWidget
             Native.RECT work = new Native.RECT(); work.Left = 0; work.Top = 0; work.Right = 1920; work.Bottom = 1140;
             check("size: the card is kept inside the work area", ZOrder.ClampCardY(-500, 300, 14, work) == -14 && ZOrder.ClampCardY(1000, 300, 14, work) == 1140 - 300 + 14 &&
                 ZOrder.ClampCardY(200, 300, 14, work) == 200 && ZOrder.ClampCardY(0, 2000, 14, work) == -14);
+            check("size: an 80% card (1536 + 28 px on a 1920 px work area) stays inside it under a pill at either edge, centred elsewhere",
+                ZOrder.CardX(1880, 1564, 14, 6, work) == 1920 - 1564 + 14 - 6 && ZOrder.CardX(30, 1564, 14, 6, work) == -14 + 6 &&
+                ZOrder.CardX(960, 1564, 14, 6, work) == 960 - 782);
+            Painter.TrackTrims();
+            using (Painter.Card(Fake("top"), false, Palette.For(true), 1f, false, null, tv, 640, 912)) { }
+            List<string> narrowCut = Painter.Trimmed;
+            Painter.Trimmed = null;
+            check("text: a 512 DIP card does cut long lines, so the no-ellipsis checks above can see one (" + narrowCut.Count + " cut)", narrowCut.Count > 0);
             check("size: a wide card under a pill at the right edge stays inside the work area, centred elsewhere",
                 ZOrder.CardX(1880, 1308, 14, 6, work) == 1920 - 1308 + 14 - 6 && ZOrder.CardX(960, 1308, 14, 6, work) == 960 - 654 &&
                 ZOrder.CardX(30, 1308, 14, 6, work) == -14 + 6 && ZOrder.CardX(500, 2400, 14, 6, work) == -14 + 6);
