@@ -49,7 +49,6 @@ namespace HwWidget
             }
             Painter.CardLayout laptop = Painter.Layout(rows, true, false, 1536, 960, 1536, 872), dell = Painter.Layout(rows, true, false, 2560, 1440, 2560, 1352);
             Painter.CardLayout narrow = Painter.Layout(rows, true, false, 900, 912);
-            foreach (Painter.CardLayout dl in new Painter.CardLayout[] { laptop, dell, Painter.Layout(Painter.CardRows(Fake("hot"), false, Palette.For(true)), true, false, 1536, 960, 1536, 872) })
             check("size: 2 columns from 760 DIP (laptop and Dell), 1 column below", laptop.Columns == 2 && dell.Columns == 2 && narrow.W < 760 && narrow.Columns == 1);
             check("size: on the Dell every list shows 5, with per-core bars, drives, adapters and the chart grown into the spare height (" + dell.Plot + " DIP)",
                 dell.ListCap == 5 && dell.Cores && !dell.CoreStrip && dell.Details && dell.Plot >= 90 && !dell.Compact);

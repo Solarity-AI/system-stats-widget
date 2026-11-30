@@ -41,8 +41,9 @@ capsule on the taskbar or the shared widget strip, and a card that opens on hove
   5. only then do lists go under 5 lines, and last the chart goes.
 
   When the lists were what did not fit, the per-core strip, then the drives and adapters, come back if they fit.
-  On the laptop every list shows 4 (5 need a 797 DIP card; compact, the chart beside the meters, per-core strip,
-  drives and adapters kept). On the 27" Dell every list shows 5 with everything, roomy.
+  On the laptop the busiest content (6 lists) shows 4 lines a list, as before (5 need a 797 DIP card, the card is 768),
+  now with the per-core strip, drives and adapters kept; lighter content shows 5. Compact, the chart beside the
+  meters. On the 27" Dell every list shows 5 with everything, roomy.
 - **Honest labels:** Windows has no per-program network bytes without admin rights. The Network list therefore ranks
   programs by open connections and says so. The Disk list counts data read, which includes network downloads, and says so.
 - **Last 24 hours** (the card's bottom, full width, or under the left column on a short card): CPU, RAM, GPU and temperature (°C) on 1 shared 0–100 scale. It uses
