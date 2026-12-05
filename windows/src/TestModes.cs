@@ -290,7 +290,7 @@ namespace HwWidget
             string[] own = SolarityWidgets.Strip.ParseOrder(" HW, ci ,,hw,claude ");
             check("TC-315 strip v2 order: a saved Order is trimmed, lower case, each id once; a missing id goes last",
                 string.Join(",", own) == "hw,ci,claude" && SolarityWidgets.Strip.Rank("hw", own) == 0 && SolarityWidgets.Strip.Rank("fleet", own) == 3);
-            check("TC-315 strip v2: this copy of WidgetStrip.cs is version 2", SolarityWidgets.Strip.Version == 2);
+            check("TC-315 strip v3: this copy of WidgetStrip.cs is version 3", SolarityWidgets.Strip.Version == 3);
 
             // A fake strip window: only a host of version 2 or later lays the pills out.
             NativeWindow fake = new NativeWindow();
@@ -535,7 +535,7 @@ namespace HwWidget
             check("fullscreen: shell overlay classes are skipped", ZOrder.IsShellClass("XamlExplorerHostIslandWindow") && ZOrder.IsShellClass("ControlCenterWindow") &&
                 ZOrder.IsShellClass("MultitaskingViewFrame") && ZOrder.IsShellClass("Shell_TrayWnd") && ZOrder.IsShellClass(SolarityWidgets.Strip.ClassName) && !ZOrder.IsShellClass("Chrome_WidgetWin_1"));
             check("fullscreen: shell processes are skipped, apps are not", ZOrder.IsShellProcess("ShellHost") && ZOrder.IsShellProcess("explorer") && ZOrder.IsShellProcess("searchhost") &&
-                ZOrder.IsShellProcess("StartMenuExperienceHost") && ZOrder.IsShellProcess("SnippingTool") && ZOrder.IsShellProcess("ScreenClippingHost") && !ZOrder.IsShellProcess("vlc") && !ZOrder.IsShellProcess(""));
+                ZOrder.IsShellProcess("StartMenuExperienceHost") && ZOrder.IsShellProcess("SnippingTool") && ZOrder.IsShellProcess("ScreenClippingHost") && !ZOrder.IsShellProcess("vlc") && SolarityWidgets.Strip.IsScreenshotProcess("SnippingTool") && SolarityWidgets.Strip.IsScreenshotProcess("screenclippinghost") && !SolarityWidgets.Strip.IsScreenshotProcess("vlc") && !ZOrder.IsShellProcess(""));
 
             check("install: gate passes only a clean report", SelfInstall.GatePasses("48 passed, 0 failed") && !SelfInstall.GatePasses("47 passed, 1 failed") && !SelfInstall.GatePasses(null) && !SelfInstall.GatePasses(""));
             InstallArgs ia = InstallArgs.Parse(new string[] { "--install", "--CPU-TEMP", "--startup", @"C:\x y", "--no-launch" }, 1);
