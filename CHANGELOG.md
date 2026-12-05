@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows: taking a screenshot (Win+Shift+S or Print Screen) no longer hides the pill for 1–2 s: the Snipping Tool overlay is no longer mistaken for a full-screen app.
 - Windows: on the top strip the strip's host now places every widget's pill in 1 fixed order, so the pill no longer hops left and right or overlaps another pill when a window or pill changes; dragging it there changes the order.
 - Windows: the hover card is a fixed 80% × 80% of the monitor (1229 × 768 DIP on a 14" laptop, 2048 × 1152 on a 27" screen), kept inside the work area; the chart grows into the spare height, the footer sits at the bottom, and content that does not fit is clipped, never drawn past the edge.
 - Windows: the hover card is now 80% of the screen wide (exactly 80% of the work area, was half with a 600 DIP minimum), so long lines get more room and the laptop's chart is bigger.
