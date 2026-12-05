@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows: a pinned hover card now closes when you click anywhere outside the pills and the card, like the Machines widget's.
 - Windows: a screenshot also no longer hides the top strip, which took every pill on it away for 1–2 s (the strip is now version 3).
 - Windows: taking a screenshot (Win+Shift+S or Print Screen) no longer hides the pill for 1–2 s: the Snipping Tool overlay is no longer mistaken for a full-screen app.
 - Windows: on the top strip the strip's host now places every widget's pill in 1 fixed order, so the pill no longer hops left and right or overlaps another pill when a window or pill changes; dragging it there changes the order.

@@ -36,6 +36,10 @@ namespace HwWidget
         readonly Settings cfg = Settings.Load();
         readonly LayeredForm card = new LayeredForm();
         readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer();
+        // While the card is pinned: a 50 ms check for a click outside the pills and the card, which closes it.
+        readonly System.Windows.Forms.Timer outside = new System.Windows.Forms.Timer();
+        bool outsideWasDown;
+        DateTime menuClosed = DateTime.MinValue;
         readonly AutoResetEvent wake = new AutoResetEvent(false);
         Thread worker;
         volatile bool stopping;
@@ -67,6 +71,7 @@ namespace HwWidget
             card.MouseUp += CardMouseUp;
             MouseDown += PillMouseDown; MouseMove += PillMouseMove; MouseUp += PillMouseUp;
             tick.Interval = 250; tick.Tick += OnTick;
+            outside.Interval = 50; outside.Tick += OutsideTick;
             cfg.Saved = watch.Saved;
             trend.Load(Alerts.UnixSec(DateTime.UtcNow));
         }
@@ -495,6 +500,25 @@ namespace HwWidget
                 card.Present(b, x, y);
             }
             if (!card.Shown2) card.ShowQuiet();
+            if (pinned) { if (!outside.Enabled) { outsideWasDown = true; outside.Start(); } } else outside.Stop();
+        }
+
+        void OutsideTick(object sender, EventArgs e)
+        {
+            if (!pinned || !card.Shown2) { outside.Stop(); return; }
+            // Bit 15: held now; bit 0: pressed since the last check (catches a click shorter than the 50 ms tick).
+            short st = Native.GetAsyncKeyState(0x01);
+            bool held = (st & 0x8000) != 0, down = held || (st & 1) != 0;
+            if (down && !outsideWasDown)
+            {
+                List<Rectangle> inside = new List<Rectangle>();
+                if (!hiddenForShell) inside.Add(Placed);
+                foreach (BarPill p in extras) if (!p.Hidden) inside.Add(p.Placed);
+                inside.Add(card.Placed);
+                bool menuBusy = (menu != null && menu.Visible) || (DateTime.UtcNow - menuClosed).TotalMilliseconds < 400;
+                if (ZOrder.ClickClosesCard(Cursor.Position, inside, menuBusy)) { card.HideQuiet(); pinned = false; cardFor = null; outside.Stop(); }
+            }
+            outsideWasDown = held;
         }
 
         void PillMouseDown(object sender, MouseEventArgs e)
@@ -656,6 +680,7 @@ namespace HwWidget
         {
             if (menu != null) menu.Dispose();
             menu = new ContextMenuStrip();
+            menu.Closed += delegate { menuClosed = DateTime.UtcNow; };
             menu.ShowImageMargin = true;
             if (dark) { menu.Renderer = new DarkMenuRenderer(); menu.BackColor = Palette.Hex("#1E1E2E"); menu.ForeColor = Color.White; }
             ToolStripMenuItem head = Item("HW Widget", false, null); head.Enabled = false;
