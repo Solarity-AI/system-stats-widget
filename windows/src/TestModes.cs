@@ -408,6 +408,11 @@ namespace HwWidget
             Native.RECT maxR = new Native.RECT(); maxR.Left = -7; maxR.Top = -7; maxR.Right = 1543; maxR.Bottom = 967;
             check("TC-122 fullscreen: maximized window with auto-hide taskbar is not full screen", !ZOrder.IsFullscreen(maxR, monR, true));
             check("TC-122 fullscreen: borderless window covering the monitor is full screen", ZOrder.IsFullscreen(monR, monR, false));
+            // TC-316: a pinned card closes on a click outside the pills and the card, never on one inside them or on a menu item.
+            List<Rectangle> inside = new List<Rectangle> { new Rectangle(1200, 0, 260, 40), new Rectangle(300, 50, 1229, 768) };
+            check("TC-316 outside click: a click on the desktop closes a pinned card", ZOrder.ClickClosesCard(new Point(100, 900), inside, false));
+            check("TC-316 outside click: a click on the pill or in the card keeps it", !ZOrder.ClickClosesCard(new Point(1300, 20), inside, false) && !ZOrder.ClickClosesCard(new Point(500, 400), inside, false));
+            check("TC-316 outside click: a click on a menu item never closes it", !ZOrder.ClickClosesCard(new Point(100, 900), inside, true));
 
             HwSnapshot noGpu = new HwSnapshot(); noGpu.CpuPercent = 10; noGpu.DiskPercent = 5;
             Cell[] c = Painter.Cells(noGpu, false, Fourth.Auto, false, Palette.For(true));
