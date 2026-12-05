@@ -290,7 +290,8 @@ namespace HwWidget
             string[] own = SolarityWidgets.Strip.ParseOrder(" HW, ci ,,hw,claude ");
             check("TC-315 strip v2 order: a saved Order is trimmed, lower case, each id once; a missing id goes last",
                 string.Join(",", own) == "hw,ci,claude" && SolarityWidgets.Strip.Rank("hw", own) == 0 && SolarityWidgets.Strip.Rank("fleet", own) == 3);
-            check("TC-315 strip v3: this copy of WidgetStrip.cs is version 3", SolarityWidgets.Strip.Version == 3);
+            check("TC-315 strip v4: this copy of WidgetStrip.cs is version 4", SolarityWidgets.Strip.Version == 4);
+            check("TC-315 strip v4: the HW pill keeps its own size on the right; only the CI pill fills the strip", !SolarityWidgets.Strip.IsFill("hw") && SolarityWidgets.Strip.IsFill("ci"));
 
             // A fake strip window: only a host of version 2 or later lays the pills out.
             NativeWindow fake = new NativeWindow();
