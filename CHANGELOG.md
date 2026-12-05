@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows: the top strip is now version 4: the CI pill sits at its left edge and stretches to fill the free space, while this pill keeps its own size on the right.
 - Windows: a pinned hover card now closes when you click anywhere outside the pills and the card, like the Machines widget's.
 - Windows: a screenshot also no longer hides the top strip, which took every pill on it away for 1–2 s (the strip is now version 3).
 - Windows: taking a screenshot (Win+Shift+S or Print Screen) no longer hides the pill for 1–2 s: the Snipping Tool overlay is no longer mistaken for a full-screen app.
