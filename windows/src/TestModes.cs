@@ -535,7 +535,7 @@ namespace HwWidget
             check("fullscreen: shell overlay classes are skipped", ZOrder.IsShellClass("XamlExplorerHostIslandWindow") && ZOrder.IsShellClass("ControlCenterWindow") &&
                 ZOrder.IsShellClass("MultitaskingViewFrame") && ZOrder.IsShellClass("Shell_TrayWnd") && ZOrder.IsShellClass(SolarityWidgets.Strip.ClassName) && !ZOrder.IsShellClass("Chrome_WidgetWin_1"));
             check("fullscreen: shell processes are skipped, apps are not", ZOrder.IsShellProcess("ShellHost") && ZOrder.IsShellProcess("explorer") && ZOrder.IsShellProcess("searchhost") &&
-                ZOrder.IsShellProcess("StartMenuExperienceHost") && !ZOrder.IsShellProcess("vlc") && !ZOrder.IsShellProcess(""));
+                ZOrder.IsShellProcess("StartMenuExperienceHost") && ZOrder.IsShellProcess("SnippingTool") && ZOrder.IsShellProcess("ScreenClippingHost") && !ZOrder.IsShellProcess("vlc") && !ZOrder.IsShellProcess(""));
 
             check("install: gate passes only a clean report", SelfInstall.GatePasses("48 passed, 0 failed") && !SelfInstall.GatePasses("47 passed, 1 failed") && !SelfInstall.GatePasses(null) && !SelfInstall.GatePasses(""));
             InstallArgs ia = InstallArgs.Parse(new string[] { "--install", "--CPU-TEMP", "--startup", @"C:\x y", "--no-launch" }, 1);
