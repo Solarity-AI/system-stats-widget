@@ -1,6 +1,7 @@
 @echo off
-rem Removes HW Widget: its Startup shortcut (and the Run value older versions used), its settings and,
-rem with 1 admin prompt, the optional CPU temperature helper. No PowerShell.
+rem Removes HW Widget: its Startup shortcut (and the Run value older versions used), its settings, its daily release
+rem check (PowerShell for that step only) and, with 1 admin prompt, the optional CPU temperature helper.
+rem Exit code 0 = removed, 5 = removed but the CPU temperature helper is still installed.
 setlocal
 set "DIR=%LOCALAPPDATA%\HWWidget"
 set "APPDIR=%LOCALAPPDATA%\Programs\HW Widget"
@@ -39,4 +40,20 @@ goto end
 :helperleft
 echo WARN HW Widget removed, but the CPU temperature helper is still installed. Run this again and click Yes on the admin prompt.
 :end
-pause
+rem The daily release check goes too: its task "HW Widget release update" and its folder. An install by that check runs
+rem from a folder inside its own, and the widget's Uninstall item runs this file from there, so turning it off can delete
+rem this very file. cmd reads a batch file line by line: everything from here on is 1 block, read before it runs, and
+rem (goto) ends the file without reading it again while the exit code still reaches the caller.
+set "UPD=%LOCALAPPDATA%\Solarity\widget-updates\hw-widget\widget-release-update.ps1"
+if defined SOLARITY_WIDGET_UPDATE_HOME set "UPD=%SOLARITY_WIDGET_UPDATE_HOME%\hw-widget\widget-release-update.ps1"
+set "PSEXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+set "UPDTASK=HW Widget release update"
+rem Out of this folder first, so it can go too.
+cd /d "%TEMP%" >nul 2>&1
+(
+    if exist "%UPD%" "%PSEXE%" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%UPD%" -Unregister -Widget "HW Widget" >nul 2>&1
+    schtasks /Query /TN "%UPDTASK%" >nul 2>&1 && schtasks /Delete /TN "%UPDTASK%" /F >nul 2>&1
+    schtasks /Query /TN "%UPDTASK%" >nul 2>&1 && echo WARN The daily check for new releases could not be removed: delete the task "%UPDTASK%" in Task Scheduler.
+    pause
+    (goto) 2>nul & exit /b %RC%
+)

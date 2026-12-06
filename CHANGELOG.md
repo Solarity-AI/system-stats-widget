@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.5.0 (2026-12-05)
+
+- Windows: the installer now adds a daily check at 00:00 (task "HW Widget release update") that installs a newer GitHub release when there is one, after checking its SHA-256 checksum; it never installs an older version, and the uninstaller removes it.
+- Windows: the installer now exits with code 0 only when the install worked and 1 when it failed, also when it runs through Task Scheduler from inside an app.
 - Windows: the top strip is now version 4: the CI pill sits at its left edge and stretches to fill the free space, while this pill keeps its own size on the right.
 - Windows: a pinned hover card now closes when you click anywhere outside the pills and the card, like the Machines widget's.
 - Windows: a screenshot also no longer hides the top strip, which took every pill on it away for 1–2 s (the strip is now version 3).

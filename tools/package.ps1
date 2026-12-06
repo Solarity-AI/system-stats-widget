@@ -2,8 +2,9 @@
 .SYNOPSIS
     Builds the Windows release download in dist\ and checks that the version is the same everywhere.
 .DESCRIPTION
-    dist\hw-widget-windows.zip   the Windows widget source, its build script and the double-click install and
-                                 uninstall files (the installer compiles it with the in-box C# compiler)
+    dist\hw-widget-windows.zip   the Windows widget source, its build script, the double-click install and
+                                 uninstall files (the installer compiles it with the in-box C# compiler) and the
+                                 daily release check (windows\widget-release-update.ps1)
     dist\SHA256SUMS.txt          checksum of the zip
     dist\release-notes.md        this version's section of CHANGELOG.md
 
@@ -24,7 +25,7 @@ $m = [regex]::Match($src, 'public const string Version = "([0-9]+\.[0-9]+\.[0-9]
 if (-not $m.Success) { throw 'No AppInfo.Version found in windows\src\Install.cs' }
 $ver = $m.Groups[1].Value
 $changelog = [IO.File]::ReadAllText((Join-Path $root 'CHANGELOG.md'))
-# The newest numbered heading ("## 1.4.0 (2026-11-28)"); "## Unreleased" above it is skipped.
+# The newest numbered heading ("## 1.5.0 (2026-12-05)"); "## Unreleased" above it is skipped.
 $h = [regex]::Match($changelog, '(?m)^## \[?([0-9]+\.[0-9]+\.[0-9]+)\]?')
 if (-not $h.Success -or $h.Groups[1].Value -ne $ver) { throw "CHANGELOG.md's newest entry ($($h.Groups[1].Value)) is not the widget version ($ver)" }
 if ($Version -and $Version -ne $ver) { throw "Tag version $Version does not match the widget version $ver" }
@@ -36,7 +37,7 @@ $notes = $(if ($next.Success) { $changelog.Substring($start, $next.Index) } else
 $notes = ($notes -replace '^[^\n]*\n', '').Trim()
 
 $files = @('Install HW Widget (Windows).cmd', 'Uninstall HW Widget (Windows).cmd', 'LICENSE', 'CHANGELOG.md',
-           'windows\build.cmd', 'windows\build.ps1', 'windows\app.manifest')
+           'windows\build.cmd', 'windows\build.ps1', 'windows\app.manifest', 'windows\widget-release-update.ps1')
 $files += @(Get-ChildItem -LiteralPath (Join-Path $root 'windows\src') -Filter *.cs | Sort-Object Name | ForEach-Object { "windows\src\$($_.Name)" })
 foreach ($f in $files) { if (-not (Test-Path -LiteralPath (Join-Path $root $f))) { throw "Missing $f" } }
 

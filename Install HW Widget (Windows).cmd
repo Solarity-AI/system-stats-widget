@@ -1,10 +1,14 @@
 @echo off
 rem Installs HW Widget for the current user: compiles it into %LOCALAPPDATA%\Programs\HW Widget, then the widget
-rem itself runs its self-test, adds a shortcut to your Startup folder and starts. No PowerShell, no admin, no downloads.
+rem itself runs its self-test, adds a shortcut to your Startup folder and starts. No admin, no downloads.
 rem If Windows or an antivirus refuses that folder, it builds into windows\bin inside this folder instead.
+rem After a good install it turns on the daily 00:00 release check (windows\widget-release-update.ps1, the only
+rem PowerShell step): it installs a newer GitHub release when there is one.
 rem Add --cpu-temp to also install the CPU temperature helper (1 admin prompt).
 rem --check-sandbox only reports whether this window runs inside an app's private file copy (exit 0 = it does).
+rem Exit code 0 = installed and running, 1 = failed (the window still waits for a key on a double-click).
 setlocal
+set "XC=1"
 if "%~1"=="--check-sandbox" goto checksandbox
 rem A window started by a Store/MSIX app (for example a terminal inside the Claude desktop app) sees a private copy
 rem of %LOCALAPPDATA% and %APPDATA%: an install from there is invisible to Windows at sign-in and dies with the
@@ -62,6 +66,14 @@ if /i not "%EXE%"=="%OLDEXE%" del "%OLDEXE%" >nul 2>&1
 rem The widget's Uninstall menu item finds this folder's uninstaller through this file.
 if not exist "%LOCALAPPDATA%\HWWidget" mkdir "%LOCALAPPDATA%\HWWidget" >nul 2>&1
 >"%LOCALAPPDATA%\HWWidget\install-source.txt" <nul set /p "=%~dp0"
+set "XC=0"
+rem The daily release check: it records this folder's version and adds the task "HW Widget release update". It runs
+rem here, never in the window inside an app (that one only starts this install through Task Scheduler). A failure
+rem only warns: the widget is installed either way.
+set "UPD=%~dp0windows\widget-release-update.ps1"
+set "PSEXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+set "UPDOK="
+if exist "%UPD%" "%PSEXE%" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%UPD%" -Register -Widget "HW Widget" -Repo Solarity-AI/system-stats-widget -Asset hw-widget-windows.zip -Installer "Install HW Widget (Windows).cmd" -OutsideVar HWW_OUTSIDE -SourceDir "%~dp0." >nul 2>&1 && set "UPDOK=1"
 if "%RC%"=="4" goto startup
 if "%RC%"=="7" goto helper
 if "%RC%"=="8" goto startup
@@ -71,7 +83,7 @@ rem --cpu-temp has just put the new helper in place, so the note is only for an 
 set "CPUTEMP="
 for %%A in (%*) do if /i "%%~A"=="--cpu-temp" set "CPUTEMP=1"
 if not defined CPUTEMP if exist "%ProgramFiles%\HWWidget\HWWidgetSensor.exe" echo      The CPU temperature helper keeps its old version; right-click the pill, remove it and enable it again to update it.
-goto end
+goto done
 :selftest
 if "%RC%"=="3" echo ERROR Self-test failed. Details: "%DIR%\selftest.txt"
 if not "%RC%"=="3" echo ERROR Install failed (exit code %RC%).
@@ -98,12 +110,16 @@ goto end
 echo WARN HW Widget is running, but the Startup shortcut could not be created. Turn on "Start with Windows" in its menu.
 rem 8: the helper also failed.
 if "%RC%"=="8" goto helperwarn
-goto end
+goto done
 :helper
 echo OK   HW Widget installed and running.
 :helperwarn
 echo WARN CPU temperature helper not installed: the admin prompt was declined or failed.
 echo      To try again, right-click the pill and choose Enable CPU temperature (admin).
+goto done
+:done
+if defined UPDOK echo      Updates: a daily check at 00:00 installs new releases (task "HW Widget release update").
+if not defined UPDOK echo WARN The daily check for new releases could not be turned on. The widget works without it; run this again to retry.
 goto end
 :buildfail
 del "%NEW%" >nul 2>&1
@@ -132,7 +148,8 @@ rem again. It finds this installer and its log from its own folder (windows\bin)
 >> "%WRAP%" echo set "HWW_OUTSIDE=1"
 >> "%WRAP%" echo set "SELF=%%~dp0..\..\%~nx0"
 >> "%WRAP%" echo call "%%%%SELF%%%%" %* ^> "%%~dp0install-outside.log" 2^>^&1
->> "%WRAP%" echo echo HWW-INSTALL-DONE^>^> "%%~dp0install-outside.log"
+rem The done marker carries the install's exit code ("HWW-INSTALL-DONE 0"), so this window can return it.
+>> "%WRAP%" echo ^>^> "%%~dp0install-outside.log" echo HWW-INSTALL-DONE %%errorlevel%%
 echo This window runs inside an app's private copy of your user folders; installing through Task Scheduler instead...
 rem Delayed expansion on this line only, so & and ^ in the folder name reach schtasks as they are; elsewhere a ! in
 rem the folder name must stay plain text.
@@ -158,6 +175,7 @@ goto end
 schtasks /Delete /TN "%TASK%" /F >nul 2>&1
 del "%WRAP%" >nul 2>&1
 findstr /v /c:"HWW-INSTALL-DONE" < "%LOG%"
+findstr /x /c:"HWW-INSTALL-DONE 0" < "%LOG%" >nul 2>&1 && set "XC=0"
 goto end
 :outsidefail
 schtasks /Delete /TN "%TASK%" /F >nul 2>&1
@@ -197,3 +215,4 @@ exit /b 0
 
 :end
 if not defined HWW_OUTSIDE pause
+exit /b %XC%
