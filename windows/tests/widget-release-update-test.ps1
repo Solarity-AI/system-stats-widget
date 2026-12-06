@@ -5,7 +5,10 @@ param([string]$Script = (Join-Path $PSScriptRoot 'widget-release-update.ps1'))
 $ErrorActionPreference = 'Stop'
 $script:fail = 0
 function Check([bool]$Ok, [string]$Name) {
-    if ($Ok) { Write-Host "PASS $Name" -ForegroundColor Green } else { Write-Host "FAIL $Name" -ForegroundColor Red; $script:fail++ }
+    if ($Ok) { Write-Host "PASS $Name" -ForegroundColor Green; return }
+    Write-Host "FAIL $Name" -ForegroundColor Red; $script:fail++
+    $log = Join-Path $state 'update.log'
+    if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | Select-Object -Last 6 | ForEach-Object { Write-Host "    $_" } }
 }
 $root = Join-Path ([IO.Path]::GetTempPath()) ("wru-test-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Path $root
@@ -95,6 +98,23 @@ try {
     $r = Invoke-Updater @('-Run', '-Widget', 'Test Widget')
     Check ($r.Code -eq 0 -and (Get-Cfg).version -eq '1.12.0' -and (Get-Cfg).lastResult -eq 'installed v1.12.0') 'an installer that registered the new version counts as installed, whatever its exit code'
 
+    # An installer that leaves a program running (a restarted widget) must not hold the check open.
+    $m = New-Release 'v1.13.0'
+    $cmd = Join-Path $root 'src-v1.13.0\Install Test.cmd'
+    Set-Content -LiteralPath $cmd -Value ("@echo off`r`necho installed>`"$m`"`r`nstart `"`" /b ping -n 15 127.0.0.1`r`nexit /b 0`r`n")
+    $rel = Join-Path $root 'rel-v1.13.0'
+    Remove-Item -LiteralPath (Join-Path $rel 'test-widget.zip')
+    [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $root 'src-v1.13.0'), (Join-Path $rel 'test-widget.zip'))
+    Set-Content -LiteralPath (Join-Path $rel 'SHA256SUMS.txt') -Value ("{0}  test-widget.zip" -f (Get-FileHash -LiteralPath (Join-Path $rel 'test-widget.zip') -Algorithm SHA256).Hash.ToLowerInvariant())
+    # Output to a file here too: a pipe from this test would be inherited by the program and hold the test, not the check.
+    $t0 = Get-Date
+    $runOut = Join-Path $root 'run-out.txt'
+    & cmd.exe /d /c "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$Script`" -Run -Widget `"Test Widget`" < nul > `"$runOut`" 2>&1"
+    $r = @{ Code = $LASTEXITCODE }
+    $secs = ((Get-Date) - $t0).TotalSeconds
+    Check ($r.Code -eq 0 -and (Get-Cfg).version -eq '1.13.0' -and $secs -lt 25) ("a program the installer leaves running does not hold the check ({0:N0} s, exit {1}, version {2})" -f $secs, $r.Code, (Get-Cfg).version)
+    if ($r.Code -ne 0) { Get-Content -LiteralPath $runOut | Select-Object -Last 8 | ForEach-Object { Write-Host "    $_" } }
+
     $ps = Join-Path $root 'ps'
     $null = New-Item -ItemType Directory -Path $ps
     Set-Content -LiteralPath (Join-Path $ps 'w.ps1') -Value "`$script:Version       = '2.3.4'          # release version"
@@ -113,6 +133,9 @@ try {
     $r = Invoke-Updater @('-Run', '-Widget', '..\evil')
     Check ($r.Code -eq 2) 'a widget name with a path is refused'
 
+    # The program the v1.13.0 installer left running holds its output file; uninstallers stop the widget first.
+    Get-CimInstance Win32_Process -Filter "Name='PING.EXE'" | Where-Object { $_.CommandLine -like '*127.0.0.1*' } |
+        ForEach-Object { Wait-Process -Id $_.ProcessId -Timeout 30 -ErrorAction SilentlyContinue }
     $r = Invoke-Updater @('-Unregister', '-Widget', 'Test Widget')
     Check ($r.Code -eq 0 -and -not (Test-Path -LiteralPath $state)) 'unregister removes the settings folder'
 }
