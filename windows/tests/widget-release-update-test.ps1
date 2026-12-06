@@ -16,7 +16,10 @@ $env:SOLARITY_WIDGET_UPDATE_HOME = Join-Path $root 'home'
 $env:SOLARITY_WIDGET_UPDATE_NO_TASK = '1'
 $api = Join-Path $root 'api'
 $env:SOLARITY_WIDGET_UPDATE_API = ([uri]$api).AbsoluteUri
-$state = Join-Path $env:SOLARITY_WIDGET_UPDATE_HOME 'test-widget'
+# A name of its own per run: 2 repos' tests on one PC must not share the updater's lock.
+$tag8 = [guid]::NewGuid().ToString('N').Substring(0, 8)
+$wname = "Test Widget $tag8"
+$state = Join-Path $env:SOLARITY_WIDGET_UPDATE_HOME "test-widget-$tag8"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 function Invoke-Updater([string[]]$ArgList) {
@@ -51,7 +54,7 @@ function New-Release([string]$Tag, [switch]$BadSum, [switch]$NoSums, [int]$Insta
 }
 
 try {
-    $reg = @('-Widget', 'Test Widget', '-Repo', 'Solarity-AI/test-widget', '-Asset', 'test-widget.zip', '-Installer', 'Install Test.cmd')
+    $reg = @('-Widget', $wname, '-Repo', 'Solarity-AI/test-widget', '-Asset', 'test-widget.zip', '-Installer', 'Install Test.cmd')
     $first = Join-Path $root 'first'
     $null = New-Item -ItemType Directory -Path $first
     Set-Content -LiteralPath (Join-Path $first 'CHANGELOG.md') -Value "## Unreleased`r`n`r`n## 1.2.0 (2026-11-28)`r`n## 1.1.0`r`n"
@@ -60,42 +63,42 @@ try {
     Check (Test-Path -LiteralPath (Join-Path $state 'widget-release-update.ps1')) 'register copies the updater next to its settings'
 
     $null = New-Release 'v1.2.0'
-    $r = Invoke-Updater @('-Run', '-Widget', 'Test Widget')
+    $r = Invoke-Updater @('-Run', '-Widget', $wname)
     Check ($r.Code -eq 0 -and (Get-Cfg).lastResult -like 'up to date*') 'the same release is up to date'
 
     $m = New-Release 'v1.10.0'
-    $r = Invoke-Updater @('-Run', '-Widget', 'Test Widget')
+    $r = Invoke-Updater @('-Run', '-Widget', $wname)
     Check ($r.Code -eq 0 -and (Test-Path -LiteralPath $m)) 'a newer release (1.10.0 > 1.2.0) runs its installer'
     Check ((Get-Cfg).version -eq '1.10.0') 'the new version is recorded'
     Check (Test-Path -LiteralPath (Join-Path $state 'releases\v1.10.0\Install Test.cmd')) 'the unzipped release stays'
 
     $m = New-Release 'v1.9.0'
-    $r = Invoke-Updater @('-Run', '-Widget', 'Test Widget')
+    $r = Invoke-Updater @('-Run', '-Widget', $wname)
     Check ($r.Code -eq 0 -and -not (Test-Path -LiteralPath $m) -and (Get-Cfg).version -eq '1.10.0') 'an older release is never installed'
 
     $m = New-Release 'v1.11.0' -BadSum
-    $r = Invoke-Updater @('-Run', '-Widget', 'Test Widget')
+    $r = Invoke-Updater @('-Run', '-Widget', $wname)
     Check ($r.Code -eq 1 -and -not (Test-Path -LiteralPath $m) -and (Get-Cfg).version -eq '1.10.0') 'a wrong checksum installs nothing'
 
     $m = New-Release 'v1.11.0' -NoSums
-    $r = Invoke-Updater @('-Run', '-Widget', 'Test Widget')
+    $r = Invoke-Updater @('-Run', '-Widget', $wname)
     Check ($r.Code -eq 1 -and -not (Test-Path -LiteralPath $m)) 'a release without SHA256SUMS.txt installs nothing'
 
     $m = New-Release 'v1.11.0' -InstallerExit 3
-    $r = Invoke-Updater @('-Run', '-Widget', 'Test Widget')
+    $r = Invoke-Updater @('-Run', '-Widget', $wname)
     Check ($r.Code -eq 1 -and (Get-Cfg).version -eq '1.10.0' -and (Get-Cfg).lastResult -like 'failed*') 'a failed installer keeps the old version and says so'
     Check ((Get-Content -LiteralPath (Join-Path $state 'update.log') -Raw) -match 'FAIL') 'failures go to update.log'
 
     # A .cmd installer's exit code can be lost behind its last line; one that registers the new version has worked.
     $m = New-Release 'v1.12.0' -InstallerExit 5
     $cmd = Join-Path $root 'src-v1.12.0\Install Test.cmd'
-    $regLine = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$Script`" -Register -Widget `"Test Widget`" -Repo Solarity-AI/test-widget -Asset test-widget.zip -Installer `"Install Test.cmd`" -SourceDir `"%~dp0.`""
+    $regLine = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$Script`" -Register -Widget `"$wname`" -Repo Solarity-AI/test-widget -Asset test-widget.zip -Installer `"Install Test.cmd`" -SourceDir `"%~dp0.`""
     Set-Content -LiteralPath $cmd -Value ("@echo off`r`necho installed>`"$m`"`r`n$regLine`r`nexit /b 5`r`n")
     $rel = Join-Path $root 'rel-v1.12.0'
     Remove-Item -LiteralPath (Join-Path $rel 'test-widget.zip')
     [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $root 'src-v1.12.0'), (Join-Path $rel 'test-widget.zip'))
     Set-Content -LiteralPath (Join-Path $rel 'SHA256SUMS.txt') -Value ("{0}  test-widget.zip" -f (Get-FileHash -LiteralPath (Join-Path $rel 'test-widget.zip') -Algorithm SHA256).Hash.ToLowerInvariant())
-    $r = Invoke-Updater @('-Run', '-Widget', 'Test Widget')
+    $r = Invoke-Updater @('-Run', '-Widget', $wname)
     Check ($r.Code -eq 0 -and (Get-Cfg).version -eq '1.12.0' -and (Get-Cfg).lastResult -eq 'installed v1.12.0') 'an installer that registered the new version counts as installed, whatever its exit code'
 
     # An installer that leaves a program running (a restarted widget) must not hold the check open.
@@ -109,7 +112,7 @@ try {
     # Output to a file here too: a pipe from this test would be inherited by the program and hold the test, not the check.
     $t0 = Get-Date
     $runOut = Join-Path $root 'run-out.txt'
-    & cmd.exe /d /c "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$Script`" -Run -Widget `"Test Widget`" < nul > `"$runOut`" 2>&1"
+    & cmd.exe /d /c "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$Script`" -Run -Widget `"$wname`" < nul > `"$runOut`" 2>&1"
     $r = @{ Code = $LASTEXITCODE }
     $secs = ((Get-Date) - $t0).TotalSeconds
     Check ($r.Code -eq 0 -and (Get-Cfg).version -eq '1.13.0' -and $secs -lt 25) ("a program the installer leaves running does not hold the check ({0:N0} s, exit {1}, version {2})" -f $secs, $r.Code, (Get-Cfg).version)
@@ -128,7 +131,7 @@ try {
 
     $r = Invoke-Updater @('-Run', '-Widget', 'Nobody Here')
     Check ($r.Code -eq 3) 'an unregistered widget exits 3'
-    $r = Invoke-Updater @('-Widget', 'Test Widget')
+    $r = Invoke-Updater @('-Widget', $wname)
     Check ($r.Code -eq 2) 'no mode is a usage error'
     $r = Invoke-Updater @('-Run', '-Widget', '..\evil')
     Check ($r.Code -eq 2) 'a widget name with a path is refused'
@@ -136,7 +139,7 @@ try {
     # The program the v1.13.0 installer left running holds its output file; uninstallers stop the widget first.
     Get-CimInstance Win32_Process -Filter "Name='PING.EXE'" | Where-Object { $_.CommandLine -like '*127.0.0.1*' } |
         ForEach-Object { Wait-Process -Id $_.ProcessId -Timeout 30 -ErrorAction SilentlyContinue }
-    $r = Invoke-Updater @('-Unregister', '-Widget', 'Test Widget')
+    $r = Invoke-Updater @('-Unregister', '-Widget', $wname)
     Check ($r.Code -eq 0 -and -not (Test-Path -LiteralPath $state)) 'unregister removes the settings folder'
 }
 finally {
