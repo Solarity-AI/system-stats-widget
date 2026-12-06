@@ -1,5 +1,6 @@
-# Windows checks with 1 exit code: builds HWWidget.exe the installer's way, runs its --selftest and
-# windows\tests\scripts-test.ps1. Run: powershell -NoProfile -ExecutionPolicy Bypass -File windows\tests\run.ps1
+# Windows checks with 1 exit code: builds HWWidget.exe the installer's way, runs its --selftest,
+# windows\tests\widget-release-update-test.ps1 (the daily release check) and windows\tests\scripts-test.ps1.
+# Run: powershell -NoProfile -ExecutionPolicy Bypass -File windows\tests\run.ps1
 # -SkipScripts stops after the self-test: the fast loop for a change in windows\src (sh tools/verify.sh windows-core).
 param([string]$Report = (Join-Path ([IO.Path]::GetTempPath()) "hwwidget-selftest-$PID.txt"), [switch]$SkipScripts)
 $win = Split-Path $PSScriptRoot
@@ -11,6 +12,8 @@ if (-not (Test-Path -LiteralPath $Report)) { Write-Host "FAIL self-test wrote no
 Get-Content -LiteralPath $Report
 if ((Get-Content -LiteralPath $Report -Tail 1) -notmatch ' 0 failed') { Write-Host 'FAIL self-test'; exit 1 }
 if ($SkipScripts) { Write-Host 'PASS windows-core (scripts-test.ps1 skipped)'; exit 0 }
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'widget-release-update-test.ps1') -Script (Join-Path $win 'widget-release-update.ps1')
+if ($LASTEXITCODE -ne 0) { Write-Host 'FAIL widget-release-update-test.ps1'; exit 1 }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'scripts-test.ps1')
 if ($LASTEXITCODE -ne 0) { Write-Host 'FAIL scripts-test.ps1'; exit 1 }
 Write-Host 'PASS windows'

@@ -2,7 +2,7 @@
 // pure sensor helpers and the self-test. Foundation only, so it also builds and tests on Linux (swift:6.0 Docker).
 import Foundation
 
-let appVersion = "1.4.0"
+let appVersion = "1.5.0"
 let dash = "\u{2014}"
 
 // MARK: - Colours

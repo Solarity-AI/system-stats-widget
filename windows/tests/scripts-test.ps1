@@ -1,6 +1,10 @@
 ﻿# Checks the build and the exe's own install and uninstall steps against scratch folders, without touching the
 # real Startup folder, registry or helper. Run: powershell -File windows\tests\scripts-test.ps1
 $fails = 0
+# The daily release check (windows\widget-release-update.ps1) never touches the real Task Scheduler or
+# %LOCALAPPDATA%\Solarity here; each scenario below points it at its own scratch folder.
+$env:SOLARITY_WIDGET_UPDATE_NO_TASK = '1'
+$env:SOLARITY_WIDGET_UPDATE_HOME = Join-Path ([IO.Path]::GetTempPath()) "hwwidget-updates-$PID"
 function Check([string]$name, [bool]$ok) { if ($ok) { Write-Host "PASS $name" } else { Write-Host "FAIL $name"; $script:fails++ } }
 $win = Split-Path $PSScriptRoot
 # TC-145 and the normal unzip name: the build works from folders with brackets, spaces, parentheses and &.
@@ -41,9 +45,10 @@ if (Test-Path -LiteralPath $zipPath) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $z = [IO.Compression.ZipFile]::OpenRead($zipPath)
     try { $names = @($z.Entries | ForEach-Object { $_.FullName }) } finally { $z.Dispose() }
-    $need = @('Install HW Widget (Windows).cmd', 'Uninstall HW Widget (Windows).cmd', 'windows/build.cmd', 'windows/app.manifest', 'README.md', 'LICENSE') +
+    $need = @('Install HW Widget (Windows).cmd', 'Uninstall HW Widget (Windows).cmd', 'windows/build.cmd', 'windows/app.manifest', 'README.md', 'LICENSE',
+              'CHANGELOG.md', 'windows/widget-release-update.ps1') +
         @(Get-ChildItem -LiteralPath (Join-Path $win 'src') -Filter *.cs | ForEach-Object { "windows/src/$($_.Name)" })
-    Check 'package: the zip holds the install files, the build and every source file' (@($need | Where-Object { $names -notcontains $_ }).Count -eq 0)
+    Check 'package: the zip holds the install files, the build, the release check and every source file' (@($need | Where-Object { $names -notcontains $_ }).Count -eq 0)
     $sum = [IO.File]::ReadAllText((Join-Path $pkg 'SHA256SUMS.txt'))
     Check 'package: SHA256SUMS.txt names the zip with its hash' ($sum -eq ('{0}  hw-widget-windows.zip' -f (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()) + "`n")
     Check 'package: release notes are written' ((Get-Item -LiteralPath (Join-Path $pkg 'release-notes.md')).Length -gt 0)
@@ -152,9 +157,19 @@ static class Stub
 
     // /Create keeps the /TR value and a copy of the wrapper it names (the installer deletes the wrapper later); /Run
     // starts that program the way Task Scheduler does: no shell, a new hidden console, in System32, and waits for it.
+    // The release check's task "HW Widget release update": /Query finds it while HWW_T_TASK is 1 and no /Delete removed
+    // it yet, always when HWW_T_TASK is "stuck" (a task that cannot be removed), never otherwise.
     static int Schtasks(string[] args)
     {
         string state = Env("HWW_T_STATE"), saved = Path.Combine(state, "tr.txt");
+        string deleted = Path.Combine(state, "task-deleted.txt");
+        if (Array.IndexOf(args, "/Query") >= 0)
+            return Env("HWW_T_TASK") == "stuck" || (Env("HWW_T_TASK") == "1" && !File.Exists(deleted)) ? 0 : 1;
+        if (Array.IndexOf(args, "/Delete") >= 0 && Array.IndexOf(args, "HW Widget release update") >= 0)
+        {
+            File.WriteAllText(deleted, "x");
+            return 0;
+        }
         int tr = Array.IndexOf(args, "/TR");
         if (tr >= 0 && tr + 1 < args.Length)
         {
@@ -193,8 +208,16 @@ function New-Scenario([string]$name) {
     foreach ($d in 'lad\Programs\HW Widget', 'appdata', 'pf') { [IO.Directory]::CreateDirectory((Join-Path $s $d)) | Out-Null }
     $pf = Join-Path $s 'pf'
     @{ HWW_T_ROOT = $root; HWW_T_STATE = $s; HWW_T_STUBS = $stubs; LOCALAPPDATA = (Join-Path $s 'lad'); APPDATA = (Join-Path $s 'appdata')
-       ProgramFiles = $pf; ProgramW6432 = $pf; 'ProgramFiles(x86)' = $pf }
+       ProgramFiles = $pf; ProgramW6432 = $pf; 'ProgramFiles(x86)' = $pf
+       SOLARITY_WIDGET_UPDATE_HOME = (Join-Path $s 'lad\Solarity\widget-updates'); SOLARITY_WIDGET_UPDATE_NO_TASK = '1' }
 }
+# The release check's folder and settings in a scenario; config.json exists only after the installer's -Register.
+function Get-UpdateDir([hashtable]$v) { Join-Path $v.SOLARITY_WIDGET_UPDATE_HOME 'hw-widget' }
+function Get-UpdateCfg([hashtable]$v) {
+    $f = Join-Path (Get-UpdateDir $v) 'config.json'
+    if (Test-Path -LiteralPath $f) { Get-Content -LiteralPath $f -Raw | ConvertFrom-Json } else { $null }
+}
+$changelogVer = [regex]::Match([IO.File]::ReadAllText((Join-Path (Split-Path $win) 'CHANGELOG.md')), '(?m)^## \[?([0-9]+\.[0-9]+\.[0-9]+)').Groups[1].Value
 # Copies one .cmd into $box with taskkill, schtasks and reg pointed at the stubs, next to a stub windows\build.cmd.
 # It refuses a copy that still names one of the real tools.
 function New-Copy([string]$box, [string]$script) {
@@ -206,6 +229,9 @@ function New-Copy([string]$box, [string]$script) {
     $copy = Join-Path $box $script
     [IO.File]::WriteAllText($copy, $t, [Text.Encoding]::ASCII)
     [IO.File]::WriteAllText((Join-Path $box 'windows\build.cmd'), "@echo off`r`n`"%HWW_T_STUBS%\build.exe`" `"%~1`"`r`nexit /b %errorlevel%`r`n", [Text.Encoding]::ASCII)
+    # The real release check and CHANGELOG.md (its version source); the scenario keeps it off Task Scheduler.
+    Copy-Item -LiteralPath (Join-Path $win 'widget-release-update.ps1') -Destination (Join-Path $box 'windows\widget-release-update.ps1') -Force
+    Copy-Item -LiteralPath (Join-Path (Split-Path $win) 'CHANGELOG.md') -Destination (Join-Path $box 'CHANGELOG.md') -Force
     $copy
 }
 # Stops a process this script started and every process started under it, found by parent id and start time. A
@@ -223,17 +249,20 @@ function Stop-Tree([int]$id) {
     }
 }
 # Runs a copy with the scenario's environment and no input, so pause returns at once. Returns its output, plus
-# TIMEOUT when it had to be stopped (with everything it started).
-function Invoke-Copy([string]$copy, [string]$arguments, [hashtable]$v, [int]$seconds = 60) {
+# TIMEOUT when it had to be stopped (with everything it started); its exit code goes to $script:copyExit.
+# -cwd starts it in that folder, as the widget's Uninstall menu item does.
+function Invoke-Copy([string]$copy, [string]$arguments, [hashtable]$v, [int]$seconds = 60, [string]$cwd = '') {
     $out = Join-Path $v.HWW_T_STATE 'out.txt'
     $psi = New-Object Diagnostics.ProcessStartInfo $env:ComSpec, ('/d /v:off /c ""' + $copy + '" ' + $arguments + ' < nul > "' + $out + '" 2>&1"')
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
+    if ($cwd) { $psi.WorkingDirectory = $cwd }
     $psi.EnvironmentVariables.Remove('HWW_OUTSIDE')
     foreach ($k in $v.Keys) { $psi.EnvironmentVariables[$k] = [string]$v[$k] }
     $p = [Diagnostics.Process]::Start($psi)
     $timedOut = -not $p.WaitForExit($seconds * 1000)
     if ($timedOut) { Stop-Tree $p.Id; $p.WaitForExit() }
+    $script:copyExit = $p.ExitCode
     $text = ''
     if (Test-Path -LiteralPath $out) {
         # After a stop, the copy's last child (a ping in its wait loop) can still hold the file for a second.
@@ -277,6 +306,7 @@ try {
         $out = Invoke-Copy $copy '' $v
         $ok = ($out -match "exit code $rc") -and (Test-Old $exe) -and (Test-Old $oldDirExe) -and (Wait-Log $v "hwwidget|$exe|")
         CheckRun "TC-246 installer: exit code $rc puts the previous version back, restarts it and prints the code" $ok $out $v
+        CheckRun "installer: exit code $rc from the widget fails the install (exit 1) and leaves the release check off" (($script:copyExit -eq 1) -and -not (Get-UpdateCfg $v)) "exit $($script:copyExit)`n$out" $v
     }
     # TC-246 (QA-03): after the switch to windows\bin, a failed self-test or swap restarts the previous version that
     # still sits in Programs\HW Widget (windows\bin has no previous copy to put back).
@@ -289,6 +319,7 @@ try {
         $out = Invoke-Copy $copy '' $v
         $ok = ($out -match 'Installing into this folder instead') -and ($out -match $case[2]) -and (Test-Old $prev) -and (Wait-Log $v "hwwidget|$prev|")
         CheckRun "TC-246 installer: a failed $($case[0]) after the switch to windows\bin restarts the previous version" $ok $out $v
+        CheckRun "installer: a failed $($case[0]) exits 1 and leaves the release check off" (($script:copyExit -eq 1) -and -not (Get-UpdateCfg $v)) "exit $($script:copyExit)`n$out" $v
     }
     # TC-310 (QA-06): exit code 8 = Startup shortcut and helper both failed; the widget runs, so both warnings show
     # and the rollback copies go.
@@ -303,6 +334,12 @@ try {
         -not (Test-Path -LiteralPath (Join-Path $v.LOCALAPPDATA 'Programs\HW Widget\HWWidget.old.exe')) -and
         -not (Test-Path -LiteralPath $oldDirExe) -and (Test-Path -LiteralPath $exe) -and -not (Test-Old $exe)
     CheckRun 'TC-310 installer: exit code 8 shows both warnings and keeps the new version' $ok $out $v
+    # The daily release check: on after every good install (8 included), with this folder's CHANGELOG version.
+    $cfg = Get-UpdateCfg $v
+    $ok = ($script:copyExit -eq 0) -and $cfg -and ($cfg.version -eq $changelogVer) -and ($cfg.repo -eq 'Solarity-AI/system-stats-widget') -and
+        ($cfg.asset -eq 'hw-widget-windows.zip') -and ($cfg.installer -eq $installerName) -and ($cfg.outsideVar -eq 'HWW_OUTSIDE') -and
+        (Test-Path -LiteralPath (Join-Path (Get-UpdateDir $v) 'widget-release-update.ps1')) -and ($out -match 'Updates: a daily check at 00:00')
+    CheckRun "installer: a good install exits 0 and turns on the daily release check ($changelogVer)" $ok "exit $($script:copyExit) cfg=$($cfg | ConvertTo-Json -Compress)`n$out" $v
     # TC-313: the install saves its own folder, so the widget's Uninstall menu item finds the uninstaller.
     $srcFile = Join-Path $v.LOCALAPPDATA 'HWWidget\install-source.txt'
     $saved = if (Test-Path -LiteralPath $srcFile) { (Get-Content -LiteralPath $srcFile -Raw).Trim() } else { '' }
@@ -317,6 +354,7 @@ try {
         $note = $out -match 'keeps its old version'
         if ($arg) { CheckRun "TC-312 installer: no old-helper note after $arg" (($out -match 'OK   HW Widget installed') -and -not $note) $out $v }
         else { CheckRun 'TC-312 installer: the old-helper note still shows without --cpu-temp' (($out -match 'OK   HW Widget installed') -and $note) $out $v }
+        CheckRun "installer: exit code 0 from the widget$(if ($arg) { " with $arg" }) exits 0 with the release check on" (($script:copyExit -eq 0) -and (Get-UpdateCfg $v)) "exit $($script:copyExit)`n$out" $v
     }
     # TC-248 (QA-08): the install outside the app starts even on battery power (schtasks /Run /I).
     $v = New-Scenario 'battery'
@@ -326,6 +364,18 @@ try {
     $out = Invoke-Copy $copy '' $v
     $run = @(Get-Log $v | Where-Object { $_ -like 'schtasks|*|/Run|*' })
     CheckRun 'TC-248 installer: the outside-app install runs its task with /I' (($run.Count -eq 1) -and ($run[0] -like '*|/I|*') -and ($out -match 'OK   HW Widget installed')) $out $v
+    # The release check is turned on once, by the install outside the app, and that install's exit code comes back.
+    $logFile = Join-Path (Get-UpdateDir $v) 'update.log'
+    $regs = if (Test-Path -LiteralPath $logFile) { @(Get-Content -LiteralPath $logFile | Where-Object { $_ -match 'registered' }).Count } else { 0 }
+    CheckRun 'installer: the outside-app install turns on the release check once and returns exit code 0' (($script:copyExit -eq 0) -and ($regs -eq 1)) "exit $($script:copyExit) registrations=$regs`n$out" $v
+    $v = New-Scenario 'battery-fail'
+    $copy = New-Copy (Join-Path $v.HWW_T_STATE 'repo') $installerName
+    [IO.Directory]::CreateDirectory((Join-Path $v.LOCALAPPDATA 'Packages\Some.App_x\LocalCache\Local')) | Out-Null
+    Set-Content -LiteralPath (Join-Path $v.LOCALAPPDATA 'Packages\Some.App_x\LocalCache\Local\HWWidget-sandbox-probe.tmp') 'x'
+    $v.HWW_T_INSTALL_RC = '3'
+    $out = Invoke-Copy $copy '' $v
+    CheckRun 'installer: a failed install outside the app returns exit code 1 and leaves the release check off' (($script:copyExit -eq 1) -and ($out -match 'Self-test failed') -and
+        ($out -notmatch 'HWW-INSTALL-DONE') -and -not (Get-UpdateCfg $v)) "exit $($script:copyExit)`n$out" $v
     # TC-250 (QA-10, QA-11): the Task Scheduler path works from folders named with &, ^, %41, ! and non-ASCII letters.
     # QA-10: schtasks gets the wrapper's exact path in /TR. QA-11: the wrapper holds no path (only ASCII, not the
     # folder name) and, started like the task, runs the installer with its arguments and writes the done marker.
@@ -350,6 +400,8 @@ try {
         $ok = ($bytes.Length -gt 0) -and -not ($bytes | Where-Object { $_ -gt 127 }) -and -not $wrapText.Contains($name) -and
             ((Get-Log $v) -contains "hwwidget|$exe|--install|--cpu-temp") -and ($out -match 'OK   HW Widget installed') -and ($out -notmatch 'TIMEOUT')
         CheckRun "TC-250 installer: the wrapper holds no path and runs the install in folder '$name'" $ok "wrapper:`n$wrapText`n$out" $v
+        $cfg = Get-UpdateCfg $v
+        CheckRun "installer: the release check registers from folder '$name'" (($script:copyExit -eq 0) -and $cfg -and ($cfg.version -eq $changelogVer)) "exit $($script:copyExit)`n$out" $v
     }
     # TC-249 (QA-04): an --uninstall that did not finish (exit code other than 0 and 5) gets the manual cleanup.
     foreach ($rc in 2, 0) {
@@ -419,10 +471,53 @@ try {
             CheckRun 'TC-311 uninstaller: an old-folder exe never starts; a temporary build uninstalls' ((-not (Started $v $old)) -and ((Get-Log $v) -contains "hwwidget|$built|--uninstall") -and $gone) $out $v
         }
     }
+    # The uninstaller turns the release check off: with its copy in the release check's folder, that copy runs
+    # -Unregister and the folder goes; without it, a task that is still there is deleted by name.
+    $v = New-Scenario 'un-updates'
+    $copy = New-Copy (Join-Path $v.HWW_T_STATE 'repo') $uninstallerName
+    Set-Old (Join-Path $v.LOCALAPPDATA 'Programs\HW Widget\HWWidget.exe')
+    $upd = Get-UpdateDir $v
+    [IO.Directory]::CreateDirectory($upd) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $win 'widget-release-update.ps1') -Destination $upd
+    Set-Content -LiteralPath (Join-Path $upd 'config.json') '{}'
+    $out = Invoke-Copy $copy '' $v
+    CheckRun 'uninstaller: the release check copy turns itself off and its folder goes' (($script:copyExit -eq 0) -and -not (Test-Path -LiteralPath $upd) -and
+        ($out -match 'OK   HW Widget removed') -and ($out -notmatch 'WARN')) "exit $($script:copyExit)`n$out" $v
+    $v = New-Scenario 'un-task'
+    $copy = New-Copy (Join-Path $v.HWW_T_STATE 'repo') $uninstallerName
+    Set-Old (Join-Path $v.LOCALAPPDATA 'Programs\HW Widget\HWWidget.exe')
+    $v.HWW_T_TASK = '1'
+    $out = Invoke-Copy $copy '' $v
+    $del = @(Get-Log $v | Where-Object { $_ -like 'schtasks|*|/Delete|/TN|HW Widget release update|/F' }).Count
+    CheckRun 'uninstaller: without the release check copy, its task is deleted by name' (($script:copyExit -eq 0) -and ($del -eq 1) -and ($out -notmatch 'WARN')) "exit $($script:copyExit)`n$out" $v
+    $v = New-Scenario 'un-task-stuck'
+    $copy = New-Copy (Join-Path $v.HWW_T_STATE 'repo') $uninstallerName
+    Set-Old (Join-Path $v.LOCALAPPDATA 'Programs\HW Widget\HWWidget.exe')
+    $v.HWW_T_TASK = 'stuck'
+    $out = Invoke-Copy $copy '' $v
+    CheckRun 'uninstaller: a release check task that stays only warns' (($script:copyExit -eq 0) -and ($out -match 'WARN The daily check for new releases could not be removed') -and
+        ($out -match 'OK   HW Widget removed')) "exit $($script:copyExit)`n$out" $v
+    # An install by the daily check runs from releases\<tag> inside the release check's folder, and the widget's
+    # Uninstall item starts the uninstaller there: turning the check off deletes the running file, which must end cleanly.
+    $v = New-Scenario 'un-from-updates'
+    $upd = Get-UpdateDir $v
+    $box = Join-Path $upd 'releases\v9.9.9'
+    $copy = New-Copy $box $uninstallerName
+    Copy-Item -LiteralPath (Join-Path $win 'widget-release-update.ps1') -Destination $upd
+    Set-Old (Join-Path $v.LOCALAPPDATA 'Programs\HW Widget\HWWidget.exe')
+    [IO.Directory]::CreateDirectory((Join-Path $v.ProgramFiles 'HWWidget')) | Out-Null
+    Set-Content -LiteralPath (Join-Path $v.ProgramFiles 'HWWidget\HWWidgetSensor.exe') 'x'
+    $v.HWW_T_UNINSTALL_RC = '5'
+    $out = Invoke-Copy $copy '' $v 60 $box
+    CheckRun 'uninstaller: run from the release check folder, it removes that folder and ends cleanly with exit code 5' (($script:copyExit -eq 5) -and
+        -not (Test-Path -LiteralPath $copy) -and ($out -notmatch 'cannot be found') -and ($out -match 'WARN HW Widget removed, but the CPU temperature helper')) "exit $($script:copyExit)`n$out" $v
 } catch {
     # An error that stops these tests half-way must fail the run, not end it quietly with the checks so far.
     Check "behaviour tests on copies stopped early: $($_.Exception.Message)" $false
-} finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+} finally {
+    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $env:SOLARITY_WIDGET_UPDATE_HOME -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 Write-Host "$fails failed"
 exit $fails
