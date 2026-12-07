@@ -23,7 +23,7 @@ namespace HwWidget
     internal sealed class BarPill : LayeredForm
     {
         public IntPtr Bar;
-        public float Scale = 1f;
+        public new float Scale = 1f;
         public Native.RECT BarRect, Mon, Work;
         public Point Pos;
         public bool Hidden = true, Hover;
