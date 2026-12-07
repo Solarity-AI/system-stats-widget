@@ -48,13 +48,18 @@ if errorlevel 1 goto buildfail
 rem Keep a copy of the old exe until the new one passes its self-test, so a failing build can be rolled back.
 del "%OLD%" >nul 2>&1
 if exist "%EXE%" copy /y "%EXE%" "%OLD%" >nul 2>&1
+if not exist "%NEW%" goto swapfail
+rem A stopped widget, or a watchdog check that was running, can hold the exe for many seconds on a busy PC: stop
+rem them again and retry every 3 seconds, for up to 30 seconds.
+set "TRIES=0"
+:swaptry
 taskkill /IM HWWidget.exe /F >nul 2>&1
 move /y "%NEW%" "%EXE%" >nul 2>&1
 if not errorlevel 1 goto swapped
-rem The old widget can hold its exe for a moment after taskkill.
+set /a TRIES+=1
+if %TRIES% GEQ 10 goto swapfail
 call :wait 3
-move /y "%NEW%" "%EXE%" >nul 2>&1
-if errorlevel 1 goto swapfail
+goto swaptry
 :swapped
 start "" /wait "%EXE%" --install %*
 set "RC=%errorlevel%"
