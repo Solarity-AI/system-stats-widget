@@ -27,7 +27,7 @@ when `docker info` doesn't answer within 15 s.
 
 ## Layout
 
-- `windows/src/*.cs`: the Windows app (`Sampler.cs` reads sensors, `Processes.cs` ranks the busiest processes for the hover
+- `windows/src/*.cs`: the Windows app (`Sampler.cs` reads sensors, `Processes.cs` ranks the busiest processes for the details
   card, `Render.cs` formats and draws, `TestModes.cs` holds the self-test checks and `--render`). It is C# 5 only, built by
   the in-box .NET Framework `csc.exe` through `windows/build.cmd`: no `?.`, `$"..."`, `nameof` or expression-bodied members.
 - `linux/gnome-extension/hwwidget@solarity.ai/`: the GNOME extension (`sensors.js`, `model.js`, `render.js`).
