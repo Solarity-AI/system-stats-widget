@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows: the details card opens only when you click the pill and closes when you click it again (or click anywhere outside); pointing at the pill no longer opens it.
+
 ## 1.5.0 (2026-12-05)
 
 - Windows: the installer now adds a daily check at 00:00 (task "HW Widget release update") that installs a newer GitHub release when there is one, after checking its SHA-256 checksum; it never installs an older version, and the uninstaller removes it.

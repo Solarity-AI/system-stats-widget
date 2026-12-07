@@ -414,6 +414,8 @@ namespace HwWidget
             check("TC-316 outside click: a click on the desktop closes a pinned card", ZOrder.ClickClosesCard(new Point(100, 900), inside, false));
             check("TC-316 outside click: a click on the pill or in the card keeps it", !ZOrder.ClickClosesCard(new Point(1300, 20), inside, false) && !ZOrder.ClickClosesCard(new Point(500, 400), inside, false));
             check("TC-316 outside click: a click on a menu item never closes it", !ZOrder.ClickClosesCard(new Point(100, 900), inside, true));
+            check("TC-317 click toggle: a click opens a closed card, closes it on the same pill, moves it to another pill", ZOrder.ClickOpensCard(false, true) && !ZOrder.ClickOpensCard(true, true) && ZOrder.ClickOpensCard(true, false));
+            check("TC-317 click toggle: the card's footer says a click closes it", ZOrder.CloseHint.Contains("Click the pill again"));
 
             HwSnapshot noGpu = new HwSnapshot(); noGpu.CpuPercent = 10; noGpu.DiskPercent = 5;
             Cell[] c = Painter.Cells(noGpu, false, Fourth.Auto, false, Palette.For(true));

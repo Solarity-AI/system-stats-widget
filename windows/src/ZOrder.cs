@@ -27,6 +27,13 @@ namespace HwWidget
             return !verticalBar && Math.Abs(dx) > 4 * scale;
         }
 
+        // The card opens and closes on a click only, never on hover (owner request 2026-12-06); its footer says how.
+        public const string CloseHint = "Click the pill again or anywhere outside to close";
+
+        // A left click on a pill: true when the card is open afterwards. It opens a closed card, moves an open card to
+        // another pill, and closes the card when it is already open on this pill.
+        public static bool ClickOpensCard(bool cardShown, bool sameOwner) { return !cardShown || !sameOwner; }
+
         // A pinned card closes on a left click anywhere but the pills and the card (as the Machines widget's does). A
         // click on a menu item lands outside them too, so none counts while the menu is open or just closed (menuBusy).
         public static bool ClickClosesCard(Point at, List<Rectangle> inside, bool menuBusy)

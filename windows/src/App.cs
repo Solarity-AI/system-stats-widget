@@ -1,4 +1,4 @@
-﻿// HW Widget for Windows - the taskbar window, hover card, menu and the program entry point.
+﻿// HW Widget for Windows - the taskbar window, click card, menu and the program entry point.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -48,7 +48,7 @@ namespace HwWidget
         bool dark = true, hover, pinned, hiddenForShell = true, mouseDown, dragging, inStrip, managed;
         float scale = 1f;
         string drawnKey;   // Painter.PillKey of the pill on screen
-        int ticks, hoverTicks, leaveTicks, dragStartX, dragOrigX, trayLeft;
+        int ticks, dragStartX, dragOrigX, trayLeft;
         Native.RECT tb, mon, work;
         Point pos;
         ContextMenuStrip menu;
@@ -458,20 +458,8 @@ namespace HwWidget
                 if (h) over = p;
                 if (h != p.Hover) { p.Hover = h; DrawExtra(p, CurrentCells()); }
             }
-            bool inCard = card.Shown2 && card.Placed.Contains(c);
+            // Hover only lights the pill: the card opens and closes on a click (PillMouseUp), never on hover.
             if (inPill != hover) { hover = inPill; Redraw(); }
-            if (inPill || over != null || inCard)
-            {
-                leaveTicks = 0;
-                // The card opens at the pill under the cursor; an unpinned card follows the cursor to another pill.
-                BarPill at = inPill ? null : over;
-                if ((inPill || over != null) && ++hoverTicks >= 2 && (!card.Shown2 || (!pinned && !inCard && cardFor != at))) { cardFor = at; ShowCard(); }
-            }
-            else
-            {
-                hoverTicks = 0;
-                if (card.Shown2 && !pinned && ++leaveTicks >= 2) card.HideQuiet();
-            }
         }
 
         void ShowCard()
@@ -561,7 +549,9 @@ namespace HwWidget
                 Redraw();
                 return;
             }
-            if (cardFor != null) { cardFor = null; pinned = true; } else pinned = !pinned;
+            // 1 click opens the card, the next click on the same pill closes it; a click on another pill moves it there.
+            pinned = ZOrder.ClickOpensCard(card.Shown2, cardFor == null);
+            cardFor = null;
             if (pinned) ShowCard(); else card.HideQuiet();
         }
 
@@ -571,14 +561,15 @@ namespace HwWidget
             if (e.Button == MouseButtons.Right) { ShowMenu(); return; }
             if (e.Button != MouseButtons.Left) return;
             BarPill p = (BarPill)sender;
-            if (cardFor != p) { cardFor = p; pinned = true; } else pinned = !pinned;
+            pinned = ZOrder.ClickOpensCard(card.Shown2, cardFor == p);
+            cardFor = p;
             if (pinned) ShowCard(); else card.HideQuiet();
         }
 
         void CardMouseUp(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Right) { ShowMenu(); return; }
-            if (e.Button == MouseButtons.Left) { pinned = !pinned; ShowCard(); }
+            // A left click on the card itself keeps it open; the pill or a click outside closes it.
         }
 
         // Like the CI widget's "Show all jobs": a normal window with search, a filter and sorting.

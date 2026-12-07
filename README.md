@@ -50,7 +50,7 @@ Turn the download cell off with **Show download speed** in the same menu.
 The colour is judged on the whole number shown, so `75%` CPU is always amber.
 An unknown value shows a dim dash instead of a guess.
 
-On Windows, the hover card is a fixed 80% of the screen wide and tall (80% of the monitor, kept inside the work
+On Windows, the details card is a fixed 80% of the screen wide and tall (80% of the monitor, kept inside the work
 area; the chart fills the spare height), in 2 columns from 760 DIP wide (a 14" laptop included). It lists the **5 busiest processes** under CPU (share of all cores),
 Memory (private working set, as Task Manager shows it), each GPU (busiest engine) and Disk, the **5 hottest sensors**
 and the **5 programs with the most open connections**, plus per-core CPU bars, each drive's used space and busy time and
@@ -65,12 +65,12 @@ These counters are read only while the card is open, so the closed pill costs no
 On Windows, the right-click menu also has:
 
 - **Alerts**: a Windows notification when CPU or memory stays at or above 90 % (or 75 %, 95 %), or the temperature at or above 90 °C (or 80 °C, 95 °C), for over 1 minute. Each alert shows once, then again only after the value dropped 5 under the threshold and at least 30 minutes passed. **Send a test alert** checks that Windows shows them.
-- **Snooze alerts**: for 1 hour or until tomorrow morning (08:00); the hover card says until when.
+- **Snooze alerts**: for 1 hour or until tomorrow morning (08:00); the details card says until when.
 - **Compact pill**: values and bars without the labels.
 - **Show on every taskbar** (on by default): one more pill on each other monitor's taskbar, with the same card and menu.
 - **Show all programs**: every program in a window you can search, filter (using the CPU, the GPU or reading data) and sort by clicking a column title; copies of a program count as 1 row.
 
-The Windows hover card also has a **Last 24 hours** chart of CPU, memory, GPU and temperature, from 5-minute averages kept for 15 days in `history.csv` in the data folder (`%LOCALAPPDATA%\HWWidget`), with the day's peak and the 15-day peak.
+The Windows details card also has a **Last 24 hours** chart of CPU, memory, GPU and temperature, from 5-minute averages kept for 15 days in `history.csv` in the data folder (`%LOCALAPPDATA%\HWWidget`), with the day's peak and the 15-day peak.
 The settings are saved in `settings.ini` in the same folder; edit it by hand and the running widget picks up the change within 1 refresh.
 The project website is in `site/`.
 
@@ -90,7 +90,7 @@ Updates: the installer adds a daily 00:00 check, the task `HW Widget release upd
 Started from a terminal inside a Store app (for example the Claude desktop app), the installer would only reach that app's private copy of your user folders, so the widget would vanish when the app closes and never start at sign-in. The installer notices this and runs the install through a one-time Task Scheduler task instead, then deletes the task. `--check-sandbox` only reports which case applies.
 
 Antivirus: older versions installed through a PowerShell script, a registry Run key and an automatic admin step, which Bitdefender's Advanced Threat Defense flagged as a dropper. The installer no longer does any of that, but the exe is still unsigned and built on your PC, so an antivirus can still block it. If yours does, add an exception for the repository folder and run the installer again: it falls back to building there. If Bitdefender stops the widget right after it starts ("Disinfection in progress"), that is Advanced Threat Defense: its exceptions only work for an exe file, not a folder, so add one for `%LOCALAPPDATA%\Programs\HW Widget\HWWidget.exe` with Advanced Threat Defense turned on.
-The pill sits on the taskbar left of the tray. Hover for the details card, click to pin it, right-click for settings.
+The pill sits on the taskbar left of the tray. Click it for the details card and click it again (or anywhere outside) to close it; right-click for settings.
 
 Sensors: Windows performance counters for CPU, memory and disk; the `GPU Engine` counters for GPU load, as Task Manager computes it; the graphics kernel (D3DKMT) for GPU names and temperature, with NVIDIA NVML as a fallback; ACPI thermal zones for the CPU temperature; and [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) or OpenHardwareMonitor when one is running.
 It uses about 1 % of 1 core and about 35 MB of memory, and hides itself while a full-screen app (a game, a video) is in front; a maximized window doesn't hide it.
@@ -167,8 +167,8 @@ Each command removes the widget, its startup entry and its settings (on Windows 
 
 | Platform | Command | What it checks |
 | --- | --- | --- |
-| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 232 sensor, helper, install, layout, outside-click, strip-order, card-size, formatting, busiest-process, connection, hottest-sensor, full-screen, contrast, accessibility, alert, snooze, watchdog, every-taskbar, history chart, program list and settings reload checks |
-| Windows | `windows\tests\scripts-test.ps1` | 71 build, install, uninstall and release-zip checks (folder names with brackets, spaces, parentheses, `&`, `^`, `%41`, `!` and non-ASCII letters; a fresh self-test report; the Startup shortcut; rollback of a build that fails its self-test or exits with any other code; the Task Scheduler install; the uninstaller's cleanup when the widget can't remove itself; the installers' exit codes; the daily release check turned on only after a good install and off by the uninstaller; the release zip and its checksum) |
+| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 234 sensor, helper, click-toggle, install, layout, outside-click, strip-order, card-size, formatting, busiest-process, connection, hottest-sensor, full-screen, contrast, accessibility, alert, snooze, watchdog, every-taskbar, history chart, program list and settings reload checks |
+| Windows | `windows\tests\scripts-test.ps1` | 72 build, install, uninstall and release-zip checks (folder names with brackets, spaces, parentheses, `&`, `^`, `%41`, `!` and non-ASCII letters; a fresh self-test report; the Startup shortcut; rollback of a build that fails its self-test or exits with any other code; the Task Scheduler install; the uninstaller's cleanup when the widget can't remove itself; the installers' exit codes; the daily release check turned on only after a good install and off by the uninstaller; the release zip and its checksum) |
 | Windows | `windows\tests\widget-release-update-test.ps1` | 19 checks of the daily release check against a fake release on disk: register, up to date, install a newer release, refuse a bad or missing checksum, never downgrade, a failed installer, an installer that leaves a program running, unregister |
 | Windows | `powershell -File tools\package.ps1` | Builds the release download in `dist\`: `hw-widget-windows.zip`, `SHA256SUMS.txt` and `release-notes.md`; fails when `AppInfo.Version`, the newest CHANGELOG version and the tag differ |
 | Windows | `windows\bin\HWWidget.exe --render <dir> [<w>x<h>]` / `--probe <secs> <csv>` / `--cost <secs> <report> [card <w> <h> <scale>]` | PNG renders of every state, or of the hover card at 100% and 150% for a w×h DIP screen (monitor and work area alike) / live sensor log / the widget's own CPU use while sampling |
