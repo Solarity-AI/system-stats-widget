@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - the CPU, temperature, memory and GPU history behind the card's "Last 24 hours" chart.
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - the CPU, temperature, memory and GPU history behind the card's "Last 24 hours" chart.
 // C# 5 only. 5-minute averages, kept 15 days (like the usage widgets' history.json), in history.csv.
 // A row is "min,cpu,temp,ram,gpu"; rows from before memory and GPU were kept ("min,cpu,temp") still load.
 using System;

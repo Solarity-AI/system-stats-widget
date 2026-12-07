@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - command-line test modes: self-test, renders, probe.
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - command-line test modes: self-test, renders, probe.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -6,6 +8,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Globalization;
+using System.Reflection;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
@@ -84,6 +87,43 @@ namespace HwWidget
             }
         }
 
+        // The right-click menu's last block (Open data folder ... Exit, with the maker's line), dark and light: menu-<theme>-about.png.
+        static int RenderMenuEnd(string dir)
+        {
+            int n = 0;
+            foreach (bool dark in new bool[] { true, false })
+                using (ContextMenuStrip menu = new ContextMenuStrip())
+                {
+                    menu.ShowImageMargin = true;
+                    if (dark) { menu.Renderer = new DarkMenuRenderer(); menu.BackColor = Palette.Hex("#1E1E2E"); menu.ForeColor = Color.White; }
+                    ToolStripMenuItem folder = new ToolStripMenuItem("Open data folder");
+                    ToolStripMenuItem un = new ToolStripMenuItem("Uninstall...");
+                    if (dark) { folder.ForeColor = Color.White; un.ForeColor = Color.White; }
+                    menu.Items.Add(folder);
+                    menu.Items.Add(un);
+                    menu.Items.Add(new ToolStripSeparator());
+                    menu.Items.AddRange(WidgetForm.AboutBlock(dark, null));
+                    if (dark) foreach (ToolStripItem it in menu.Items) if (it is ToolStripSeparator) it.ForeColor = Palette.Hex("#3A3A55");
+                    menu.CreateControl();
+                    menu.PerformLayout();
+                    Size sz = menu.GetPreferredSize(Size.Empty);
+                    menu.Size = sz;
+                    using (Bitmap img = new Bitmap(sz.Width + 40, sz.Height + 40, PixelFormat.Format32bppArgb))
+                    {
+                        using (Bitmap m = new Bitmap(sz.Width, sz.Height, PixelFormat.Format32bppArgb))
+                        using (Graphics g = Graphics.FromImage(img))
+                        {
+                            menu.DrawToBitmap(m, new Rectangle(0, 0, sz.Width, sz.Height));
+                            g.Clear(dark ? Palette.Hex("#0B1026") : Palette.Hex("#DCE6F5"));
+                            g.DrawImage(m, 20, 20, sz.Width, sz.Height);
+                        }
+                        img.Save(Path.Combine(dir, "menu-" + (dark ? "dark" : "light") + "-about.png"), ImageFormat.Png);
+                        n++;
+                    }
+                }
+            return n;
+        }
+
         public static int Render(string dir)
         {
             Directory.CreateDirectory(dir);
@@ -134,6 +174,7 @@ namespace HwWidget
                 }
             }
             n += RenderWaveThree(dir);
+            n += RenderMenuEnd(dir);
             File.WriteAllText(Path.Combine(dir, "render.txt"), n + " images\r\n");
             return 0;
         }
@@ -742,6 +783,16 @@ namespace HwWidget
             }
             finally { try { Directory.Delete(unBox, true); } catch { } }
             check("TC-312 menu: About shows a 3-part version and the repo link", System.Text.RegularExpressions.Regex.IsMatch(AppInfo.Version, @"^\d+\.\d+\.\d+$") && AppInfo.HomeUrl.StartsWith("https://github.com/Solarity-AI/"));
+            ToolStripItem[] aboutBlock = WidgetForm.AboutBlock(true, null);
+            check("TC-318 menu: the About block ends with the maker's line, which opens solarityai.com, then Exit",
+                aboutBlock.Length == 3 && aboutBlock[0].Text.StartsWith("About (version ") && aboutBlock[1].Text == "by Solarity AI · solarityai.com"
+                && aboutBlock[1].ToolTipText == "https://solarityai.com" && AppInfo.SiteUrl == "https://solarityai.com" && aboutBlock[2].Text == "Exit");
+            foreach (ToolStripItem it in aboutBlock) it.Dispose();
+            Assembly exe = typeof(AppInfo).Assembly;
+            FileVersionInfo fvi = FileVersionInfo.GetVersionInfo(exe.Location);
+            check("TC-319 exe details: company Solarity AI LLC, a © Solarity AI LLC copyright and the app's version",
+                fvi.CompanyName == "Solarity AI LLC" && fvi.LegalCopyright == "© 2026 Solarity AI LLC" && fvi.ProductName == "HW Widget"
+                && fvi.FileVersion == AppInfo.Version + ".0" && fvi.ProductVersion == AppInfo.Version);
             // The CPU temperature helper's reading counts only from the installed helper's folder owned by Administrators or SYSTEM.
             SecurityIdentifier me = WindowsIdentity.GetCurrent().User;
             bool meSystem = me.IsWellKnown(WellKnownSidType.LocalSystemSid);

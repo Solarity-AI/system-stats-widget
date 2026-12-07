@@ -1,7 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 // HW Widget - shared model: formatting, thresholds, colours and the pill cells (4, plus the download rate).
 // Pure JavaScript (no GNOME imports) so the tests can run it with plain gjs.
 
 export const DASH = '—';
+
+// The maker, shown in the menu (never on the top-bar pill).
+export const BRAND = {line: 'by Solarity AI · solarityai.com', url: 'https://solarityai.com'};
 
 export const THRESHOLDS = {temp: [80, 90], cpu: [75, 90], ram: [80, 90], gpu: [85, 95], disk: [80, 95]};
 

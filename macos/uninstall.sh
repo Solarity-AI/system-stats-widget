@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+# SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 # Stops HW Widget and removes the app, its login item and its settings.
 # Unload the login agent first: otherwise launchd keeps the job loaded until the next logout.
 launchctl bootout "gui/$(id -u)/ai.solarity.hw-widget" 2>/dev/null || true

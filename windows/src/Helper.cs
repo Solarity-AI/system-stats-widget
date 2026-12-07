@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - opt-in CPU temperature helper.
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - opt-in CPU temperature helper.
 // Some laptops (for example Intel Lunar Lake) expose no CPU temperature to normal users: the only ACPI zone is a
 // placeholder and the real sensors (Intel Dynamic Tuning / ESIF in root\wmi) are admin-only. After 1 UAC prompt
 // this installs a tiny copy of the widget as a SYSTEM scheduled task that reads those sensors and writes the value

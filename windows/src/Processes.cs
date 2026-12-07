@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 // HW Widget for Windows - the hover card's details: the busiest processes (CPU, memory, GPU, data read, connections),
 // per-core CPU, drives and the hottest sensors.
 // C# 5 only. Read only while the card is open, so the closed pill costs nothing extra.

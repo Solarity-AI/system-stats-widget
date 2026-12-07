@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+# SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 # Builds HW Widget, copies it to ~/Applications, turns on Open at Login and starts it.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

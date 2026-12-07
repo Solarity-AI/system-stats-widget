@@ -1,9 +1,12 @@
 <!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com> -->
+<!-- SPDX-License-Identifier: LicenseRef-Solarity-AI-Use -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HW Widget: temperature, CPU, memory and GPU on your Windows taskbar</title>
+<meta name="author" content="Solarity AI">
 <meta name="description" content="A free, colorful hardware pill for the Windows taskbar: temperature, CPU, memory, GPU and live download speed, with a details card, a 24-hour chart and alerts. Local, no telemetry, no sign-up.">
 <meta name="theme-color" content="#0f1217" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
@@ -119,9 +122,13 @@ summary::after{content:"+";color:var(--dim);font-weight:400;font-size:20px;line-
 details[open] summary::after{content:"\2212"}
 details p{margin:0 0 16px;color:var(--dim)}
 .band{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.final{text-align:center}
-footer{padding:34px 0 48px;color:var(--mute);font-size:14px}
-footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between}
+.final{text-align:center;padding-bottom:48px}
+h1,h2{text-wrap:balance}
+h2{line-height:1.15}
+footer{padding:24px 0 48px;color:var(--dim);font-size:14px;line-height:1.6;text-align:center}
+footer .wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+footer span{max-width:720px;text-wrap:balance}
+footer .nw{white-space:nowrap}
 footer a{color:var(--dim)}
 :focus-visible{outline:2px solid var(--teal);outline-offset:3px;border-radius:6px}
 </style>
@@ -269,7 +276,7 @@ footer a{color:var(--dim)}
 
 <footer>
   <div class="wrap">
-    <span>© 2026 <a href="https://solarityai.com">Solarity AI</a>. All rights reserved.</span>
+    <span>Made by <a href="https://solarityai.com">Solarity AI</a> · Always Better. © 2026 Solarity AI LLC. Solarity AI™ and the Solarity AI logo are trademarks of Solarity AI LLC. Free to use under the <a class="nw" href="https://github.com/Solarity-AI/system-stats-widget/blob/main/LICENSE">Solarity AI Use License</a>.</span>
     <span>Not affiliated with Microsoft. Windows is a trademark of its owner.</span>
   </div>
 </footer>

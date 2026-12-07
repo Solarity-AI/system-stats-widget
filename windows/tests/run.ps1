@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+# SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 # Windows checks with 1 exit code: builds HWWidget.exe the installer's way, runs its --selftest,
 # windows\tests\widget-release-update-test.ps1 (the daily release check) and windows\tests\scripts-test.ps1.
 # Each suite's number of checks must match README's "Develop and test" table, so a new check can't leave it stale.

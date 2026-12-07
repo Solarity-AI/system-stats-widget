@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 // HW Widget for Windows - --cost: the widget's own CPU use over a real sampling run, written to a file.
 // C# 5 only. It runs the sampler at the default 2 s refresh (1 s right after the card opens, as the widget does),
 // draws the pill every reading and, with "card", the hover card too, and never shows a window.

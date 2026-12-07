@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - alerts: a Windows notification when CPU, memory or temperature stays too high, and snooze.
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - alerts: a Windows notification when CPU, memory or temperature stays too high, and snooze.
 // The notification goes through Windows PowerShell's registered app id, as the Claude and Codex usage widgets do, so
 // nothing has to be registered. The WinRT types are loaded by name, so the in-box compiler needs no extra references.
 using System;

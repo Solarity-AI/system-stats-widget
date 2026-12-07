@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+rem SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 rem Compiles HWWidget.exe with the C# compiler that ships inside Windows (.NET Framework 4.x). No SDK, no admin.
 rem Usage: build.cmd [output exe]   (default: windows\bin\HWWidget.exe)
 setlocal

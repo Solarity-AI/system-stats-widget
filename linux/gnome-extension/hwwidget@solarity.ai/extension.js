@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 // HW Widget - GNOME Shell 45+ top-bar pill: temperature + CPU, RAM, GPU (or disk), with a details card.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
@@ -8,7 +10,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {PALETTES, buildCells, cardRows, accessibleText, normalizeSettings} from './model.js';
+import {PALETTES, BRAND, buildCells, cardRows, accessibleText, normalizeSettings} from './model.js';
 import {PILL, pillSize, drawPill, cardSize, drawCard} from './render.js';
 import {Sampler} from './sensors.js';
 
@@ -69,6 +71,12 @@ class HwIndicator extends PanelMenu.Button {
         this.menu.addAction('Open System Monitor', () => {
             try {
                 Gio.AppInfo.create_from_commandline('gnome-system-monitor', null, Gio.AppInfoCreateFlags.NONE).launch([], null);
+            } catch {}
+        });
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this.menu.addAction(BRAND.line, () => {
+            try {
+                Gio.AppInfo.launch_default_for_uri(BRAND.url, null);
             } catch {}
         });
         this.menu.connect('open-state-changed', (_m, open) => {

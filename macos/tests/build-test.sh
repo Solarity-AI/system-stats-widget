@@ -1,4 +1,6 @@
 #!/usr/bin/env sh
+# SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+# SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 # Runs macos/build.sh with fake uname, sysctl, swiftc and codesign and checks the -target it compiles for.
 # Nothing is compiled or signed, so it also runs in Git Bash or on Linux: sh macos/tests/build-test.sh
 set -u

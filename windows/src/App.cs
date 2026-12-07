@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - the taskbar window, click card, menu and the program entry point.
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - the taskbar window, click card, menu and the program entry point.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -594,6 +596,19 @@ namespace HwWidget
             return it;
         }
 
+        // The menu's last 3 items: About (the repo), the maker's line (opens solarityai.com) and Exit. --render draws them too.
+        internal static ToolStripItem[] AboutBlock(bool dark, EventHandler exit)
+        {
+            ToolStripItem[] items = {
+                new ToolStripMenuItem("About (version " + AppInfo.Version + ")", null, delegate { try { Process.Start(AppInfo.HomeUrl); } catch { } }),
+                new ToolStripMenuItem(AppInfo.BrandLine, null, delegate { try { Process.Start(AppInfo.SiteUrl); } catch { } }),
+                new ToolStripMenuItem("Exit", null, exit)
+            };
+            items[1].ToolTipText = AppInfo.SiteUrl;
+            if (dark) foreach (ToolStripItem it in items) it.ForeColor = Color.White;
+            return items;
+        }
+
         ToolStripMenuItem Sub(string text, params ToolStripItem[] items)
         {
             ToolStripMenuItem it = new ToolStripMenuItem(text);
@@ -712,8 +727,7 @@ namespace HwWidget
             un.Enabled = Uninstaller.Find() != null;
             menu.Items.Add(un);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(Item("About (version " + AppInfo.Version + ")", false, delegate { try { Process.Start(AppInfo.HomeUrl); } catch { } }));
-            menu.Items.Add(Item("Exit", false, delegate { Quit(); }));
+            menu.Items.AddRange(AboutBlock(dark, delegate { Quit(); }));
             if (dark) foreach (ToolStripItem it in menu.Items) if (it is ToolStripSeparator) it.ForeColor = Palette.Hex("#3A3A55");
             menu.Show(Cursor.Position);
         }

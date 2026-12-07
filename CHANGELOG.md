@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The right-click menu on Windows, the GNOME menu and the macOS menu have a "by Solarity AI · solarityai.com" line that opens the maker's website; the pill itself is unchanged. The Windows exe's Properties > Details and the macOS app's About now name Solarity AI LLC, and the macOS `--version` prints the maker on a 2nd line.
+
 - Windows: when settings.ini is busy while the widget starts (an antivirus scan or a sync app), the widget reads it again a moment later instead of starting with the defaults and saving them over your settings.
 - Windows and macOS: a test flag (`--render`, `--selftest`, `--probe`, `--cost`) without its folder, file or seconds now stops with a usage line instead of starting the real widget.
 - Windows: when the uninstaller can't be started from the menu, the message names the file to double-click and its folder.

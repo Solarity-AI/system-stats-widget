@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+rem SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 rem Removes HW Widget: its Startup shortcut (and the Run value older versions used), its settings, its daily release
 rem check (PowerShell for that step only) and, with 1 admin prompt, the optional CPU temperature helper.
 rem Exit code 0 = removed, 5 = removed but the CPU temperature helper is still installed.

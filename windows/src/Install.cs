@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - install and uninstall without PowerShell.
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - install and uninstall without PowerShell.
 // "Install HW Widget (Windows).cmd" compiles the widget straight into %LOCALAPPDATA%\HWWidget and runs it with
 // --install: the exe self-tests, adds a shortcut to the user's Startup folder and starts. Nothing is copied,
 // no registry Run value is written and nothing elevated runs unless --cpu-temp asks for the helper.
@@ -39,6 +41,11 @@ namespace HwWidget
     {
         public const string Version = "1.6.0";
         public const string HomeUrl = "https://github.com/Solarity-AI/system-stats-widget";
+        // The maker, shown in the menu (never on the pill) and in the exe's Properties > Details.
+        public const string Company = "Solarity AI LLC";
+        public const string Copyright = "© 2026 Solarity AI LLC";
+        public const string SiteUrl = "https://solarityai.com";
+        public const string BrandLine = "by Solarity AI · solarityai.com";
     }
 
     // Finds "Uninstall HW Widget (Windows).cmd" for the menu's Uninstall item: in the folder the installer was run from
