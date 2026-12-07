@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows: the details card now fills the whole screen above the taskbar (was 80% × 80%), with 10% larger text and spacing, so it reads more easily and the chart gets more room.
 - The right-click menu on Windows, the GNOME menu and the macOS menu have a "by Solarity AI · solarityai.com" line that opens the maker's website; the pill itself is unchanged. The Windows exe's Properties > Details and the macOS app's About now name Solarity AI LLC, and the macOS `--version` prints the maker on a 2nd line.
 
 - Windows: when settings.ini is busy while the widget starts (an antivirus scan or a sync app), the widget reads it again a moment later instead of starting with the defaults and saving them over your settings.
