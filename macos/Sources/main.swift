@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 // Entry point. With no arguments it runs the menu-bar app. Test modes:
 //   --self-test            model and parser checks, no hardware access
 //   --probe <seconds>      prints one live reading per 2 s (CPU, RAM, temperatures, GPU, disk, network)
@@ -14,6 +16,7 @@ func argValue(_ name: String) -> String? {
 
 if args.contains("--version") {
     print(appVersion)
+    print(brandLine)
     exit(0)
 }
 

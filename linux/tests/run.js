@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 // HW Widget Linux tests: run with `gjs -m linux/tests/run.js <png-output-dir>` (see linux/tests/run-docker.sh).
 // Builds fake /proc and /sys trees, checks parsers, temperature choice, the sampler and the cell model,
 // then renders the pill and the card to PNG with the real drawing code.
@@ -63,6 +65,8 @@ check('cpu: 20% busy between two /proc/stat samples',
     near(S.cpuPercent(S.parseCpuTimes('cpu 100 0 100 800 0 0 0 0'), S.parseCpuTimes('cpu 120 0 120 960 0 0 0 0')), 20));
 check('cpu: no previous sample -> NaN', Number.isNaN(S.cpuPercent(null, S.parseCpuTimes('cpu 1 1 1 1'))));
 const mem = S.parseMeminfo('MemTotal: 16384000 kB\nMemAvailable: 4096000 kB\n');
+check("TC-318 menu: the maker's line reads by Solarity AI and opens solarityai.com",
+    M.BRAND.line === 'by Solarity AI · solarityai.com' && M.BRAND.url === 'https://solarityai.com');
 check('mem: 75% used', near(mem.percent, 75) && near(mem.totalGB, 15.625, 0.01));
 check('mem: old kernels without MemAvailable', near(S.parseMeminfo('MemTotal: 1000 kB\nMemFree: 200 kB\nBuffers: 100 kB\nCached: 200 kB\n').percent, 50));
 const d1 = S.parseDiskstats('8 0 sda 1 0 0 0 0 0 0 0 0 1000 0\n8 1 sda1 1 0 0 0 0 0 0 0 0 1000 0\n7 0 loop0 0 0 0 0 0 0 0 0 0 5 0');

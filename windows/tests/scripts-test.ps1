@@ -1,4 +1,6 @@
-﻿# Checks the build and the exe's own install and uninstall steps against scratch folders, without touching the
+﻿# SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+# SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+# Checks the build and the exe's own install and uninstall steps against scratch folders, without touching the
 # real Startup folder, registry or helper. Run: powershell -File windows\tests\scripts-test.ps1
 $fails = 0
 # The daily release check (windows\widget-release-update.ps1) never touches the real Task Scheduler or

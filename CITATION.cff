@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "System Stats Widget (HW Widget)"
+type: software
+authors:
+  - name: "Solarity AI LLC"
+    website: "https://solarityai.com"
+repository-code: "https://github.com/Solarity-AI/system-stats-widget"
+url: "https://solarity-ai.github.io/system-stats-widget/"
+license-url: "https://github.com/Solarity-AI/system-stats-widget/blob/main/LICENSE"
+abstract: "A small hardware pill for the Windows taskbar, the GNOME top bar and the macOS menu bar: temperature, CPU, memory, GPU or disk, and download speed."

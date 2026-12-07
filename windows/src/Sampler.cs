@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - hardware sampler.
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - hardware sampler.
 // C# 5 only: compiled by the in-box .NET Framework compiler (csc.exe v4.x), no SDK, no admin rights.
 using System;
 using System.Collections.Generic;

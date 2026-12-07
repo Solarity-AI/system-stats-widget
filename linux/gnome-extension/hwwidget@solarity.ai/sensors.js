@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 // HW Widget - Linux sensors. Reads /proc and /sys under an injectable root so tests can use fixture trees.
 // No root rights needed. NVIDIA GPUs come from nvidia-smi: one long-lived `-lms` process on desktops, and on
 // laptops whose GPU can sleep (runtime D3) only short queries while the GPU is already awake.

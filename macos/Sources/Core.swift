@@ -1,8 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 // HW Widget for macOS - shared model: formatting, thresholds, colours, the 4 menu-bar cells, the card rows,
 // pure sensor helpers and the self-test. Foundation only, so it also builds and tests on Linux (swift:6.0 Docker).
 import Foundation
 
 let appVersion = "1.6.0"
+// The maker, shown in the menu (never on the menu-bar pill) and in --version.
+let brandLine = "by Solarity AI \u{00B7} solarityai.com"
+let brandURL = "https://solarityai.com"
 let dash = "\u{2014}"
 
 // MARK: - Colours
@@ -409,6 +414,8 @@ func coreSelfTest() -> (passed: Int, failed: Int) {
         if ok { passed += 1; print("PASS \(name)") } else { failed += 1; print("FAIL \(name)") }
     }
     check("fmt: 20 C -> 68 F", Fmt.temp(20, true) == "68\u{00B0}")
+    check("TC-318 menu: the maker's line reads by Solarity AI and opens solarityai.com",
+          brandLine == "by Solarity AI \u{00B7} solarityai.com" && URL(string: brandURL)?.host == "solarityai.com")
     check("fmt: NaN temp is a dash", Fmt.temp(.nan, false) == dash)
     // TC-135: the colour matches the number shown.
     check("TC-135 level: 74.6 % CPU shows 75% in amber", Fmt.pct(74.6) == "75%" && level(74.6, Thresholds.cpu) == 1)

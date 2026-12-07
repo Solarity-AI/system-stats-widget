@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - colours for the right-click menu in dark mode.
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - colours for the right-click menu in dark mode.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

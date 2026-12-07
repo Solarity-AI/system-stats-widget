@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - self-test checks and render data for wave 3 (2026-11-28): the trend chart and its
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - self-test checks and render data for wave 3 (2026-11-28): the trend chart and its
 // history, "Show all programs", and the live reload of settings.ini. No check touches the real data folder.
 using System;
 using System.Collections.Generic;

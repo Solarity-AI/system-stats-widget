@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - the saved settings and the Start with Windows shortcut.
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - the saved settings and the Start with Windows shortcut.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 // HW Widget for macOS - reads the hardware without root: Mach host statistics for CPU and memory,
 // IOKit for GPU load and disk activity, getifaddrs for network, and for temperature the HID thermal
 // sensors (Apple Silicon) or the SMC (Intel), with ProcessInfo.thermalState as the last fallback.

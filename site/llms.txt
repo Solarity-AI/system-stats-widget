@@ -1,0 +1,12 @@
+# HW Widget
+
+> A free hardware pill for the Windows taskbar, the GNOME top bar and the macOS menu bar: temperature, CPU, memory, GPU or disk, and download speed. Built from source on the user's machine; no admin rights, no telemetry.
+
+Publisher: Solarity AI LLC (https://solarityai.com)
+
+## Links
+
+- [Website](https://solarity-ai.github.io/system-stats-widget/): what it shows and how to install it
+- [Source code and README](https://github.com/Solarity-AI/system-stats-widget)
+- [Latest release](https://github.com/Solarity-AI/system-stats-widget/releases/latest)
+- [License: Solarity AI Use License](https://github.com/Solarity-AI/system-stats-widget/blob/main/LICENSE)

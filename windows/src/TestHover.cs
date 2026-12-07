@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - checks and renders for the 80%-of-screen hover card: its size rule, the top-5 lists,
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - checks and renders for the 80%-of-screen hover card: its size rule, the top-5 lists,
 // per-core CPU, drives, adapters, connections and the hottest sensors.
 using System;
 using System.Collections.Generic;

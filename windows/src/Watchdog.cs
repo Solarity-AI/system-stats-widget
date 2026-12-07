@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - watchdog: brings the widget back when it stopped or hung.
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - watchdog: brings the widget back when it stopped or hung.
 // --install registers the per-user scheduled task "HW Widget watchdog" (no admin), which runs "HWWidget.exe --watchdog"
 // every 5 minutes. It changes nothing unless the widget should be running:
 //   - the user chose Exit (the widget leaves an "exited-by-user" marker; the next start removes it), or

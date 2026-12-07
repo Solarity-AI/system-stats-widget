@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 // HW Widget for macOS - the menu-bar pill (same design as Windows and GNOME, compacted to the 22 pt menu bar),
 // the details card shown as the first item of the menu, and the settings.
 import AppKit
@@ -325,6 +327,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(login)
         menu.addItem(action("Open Activity Monitor", #selector(openActivityMonitor)))
         menu.addItem(.separator())
+        let brand = action(brandLine, #selector(openSite))
+        brand.toolTip = brandURL
+        menu.addItem(brand)
         menu.addItem(action("Quit HW Widget", #selector(quit)))
     }
 
@@ -361,5 +366,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func toggleDownload() { settings.download.toggle(); settings.save(); render() }
     @objc func toggleLogin() { setOpenAtLogin(!FileManager.default.fileExists(atPath: launchAgent.path)) }
     @objc func openActivityMonitor() { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app")) }
+    @objc func openSite() { if let url = URL(string: brandURL) { NSWorkspace.shared.open(url) } }
     @objc func quit() { NSApp.terminate(nil) }
 }

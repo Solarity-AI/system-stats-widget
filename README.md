@@ -1,3 +1,6 @@
+<p align="center"><a href="https://solarityai.com"><img src="docs/assets/solarity-ai-logo.png" alt="Solarity AI" height="44"></a></p>
+<p align="center"><b>by <a href="https://solarityai.com">Solarity AI</a>™</b> · Always Better.</p>
+
 # System Stats Widget
 
 [![CI](https://github.com/Solarity-AI/system-stats-widget/actions/workflows/ci.yml/badge.svg)](https://github.com/Solarity-AI/system-stats-widget/actions/workflows/ci.yml)
@@ -169,13 +172,13 @@ Each command removes the widget, its startup entry and its settings (on Windows 
 | Platform | Command | What it checks |
 | --- | --- | --- |
 | Any | `sh tools/verify.sh` (`windows-core`, `windows`, `linux`, `macos-core`, `macos` or `privacy` for 1 platform) | Every check this machine can run, 1 PASS, FAIL or SKIP line per platform; `windows-core` is the 30 s loop for a change in `windows/src` |
-| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 237 sensor, helper, click-toggle, install, layout, outside-click, strip-order, card-size, formatting, busiest-process, connection, hottest-sensor, full-screen, contrast, accessibility, alert, snooze, watchdog, every-taskbar, history chart, program list and settings reload checks |
+| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 239 sensor, helper, click-toggle, install, layout, outside-click, strip-order, card-size, formatting, busiest-process, connection, hottest-sensor, full-screen, contrast, accessibility, alert, snooze, watchdog, every-taskbar, history chart, program list, settings reload, menu and exe-details checks |
 | Windows | `windows\tests\scripts-test.ps1` | 73 build, install, uninstall and release-zip checks (folder names with brackets, spaces, parentheses, `&`, `^`, `%41`, `!` and non-ASCII letters; a fresh self-test report; the Startup shortcut; rollback of a build that fails its self-test or exits with any other code; the Task Scheduler install; the uninstaller's cleanup when the widget can't remove itself; the installers' exit codes; the daily release check turned on only after a good install and off by the uninstaller; the release zip and its checksum) |
 | Windows | `windows\tests\widget-release-update-test.ps1` | 19 checks of the daily release check against a fake release on disk: register, up to date, install a newer release, refuse a bad or missing checksum, never downgrade, a failed installer, an installer that leaves a program running, unregister |
 | Windows | `powershell -File tools\package.ps1` | Builds the release download in `dist\`: `hw-widget-windows.zip`, `SHA256SUMS.txt` and `release-notes.md`; fails when `AppInfo.Version`, the newest CHANGELOG version and the tag differ |
 | Windows | `windows\bin\HWWidget.exe --render <dir> [<w>x<h>]` / `--probe <secs> <csv>` / `--cost <secs> <report> [card <w> <h> <scale>]` | PNG renders of every state, or of the details card at 100% and 150% for a w×h DIP screen (monitor and work area alike) / live sensor log / the widget's own CPU use while sampling |
-| Linux | `sh linux/tests/run-docker.sh` | 138 parser, sensor-tree, nvidia-smi, clock, contrast and model checks, 15 GNOME 42 module checks and 17 install and uninstall checks, in Docker on Debian trixie (GNOME 45+) and Ubuntu 22.04 (GNOME 42), plus PNG renders in `linux/tests/out` |
-| macOS | `sh macos/tests/run-docker.sh` | 74 model, parser, settings, contrast and menu-bar fit checks of the shared core, on Linux in Docker |
+| Linux | `sh linux/tests/run-docker.sh` | 139 parser, sensor-tree, nvidia-smi, clock, contrast, model and menu checks, 15 GNOME 42 module checks and 17 install and uninstall checks, in Docker on Debian trixie (GNOME 45+) and Ubuntu 22.04 (GNOME 42), plus PNG renders in `linux/tests/out` |
+| macOS | `sh macos/tests/run-docker.sh` | 75 model, parser, settings, contrast, menu and menu-bar fit checks of the shared core, on Linux in Docker |
 | macOS | `sh macos/tests/build-test.sh` | 4 checks that `macos/build.sh` compiles for the Mac's own chip (Apple silicon, also from a Rosetta shell, or Intel), with fake build tools, on any OS |
 | macOS | `HWWidget --self-test`, `--probe 10`, `--render <dir>` | The same checks, a live sensor log and PNG renders, on a Mac |
 
@@ -195,3 +198,7 @@ Report security problems privately through [GitHub security advisories](https://
 ## License
 
 Free to download and use, personally or inside your organization, under the [Solarity AI Use License](LICENSE). Selling, redistributing or publishing modified versions needs written permission from Solarity AI LLC.
+
+---
+Made by [Solarity AI](https://solarityai.com) · Always Better.
+© 2026 Solarity AI LLC. Solarity AI™ and the Solarity AI logo are trademarks of Solarity AI LLC. Free to use under the [Solarity AI Use License](LICENSE); see [TRADEMARKS.md](TRADEMARKS.md) for the name and logo.

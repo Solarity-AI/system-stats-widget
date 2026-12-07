@@ -1,4 +1,6 @@
 #!/usr/bin/env sh
+# SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+# SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 # Disables and removes the HW Widget GNOME Shell extension and its settings.
 uuid=hwwidget@solarity.ai
 gnome-extensions disable "$uuid" 2>/dev/null || true

@@ -1,4 +1,7 @@
-# Rules for AI agents
+# System Stats Widget, by Solarity AI™
+Built and maintained by Solarity AI LLC (https://solarityai.com). © 2026 Solarity AI LLC. Free to use under the Solarity AI Use License (LICENSE).
+
+## Rules for AI agents
 
 Verify: `sh tools/verify.sh` (runs every platform check this machine can run; CI runs `sh tools/verify.sh <platform>`,
 1 platform per job, only when that platform's files change). Run it exactly as written, with no redirect, pipe or `$?`

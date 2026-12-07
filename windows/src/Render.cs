@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - drawing (GDI+). Everything is drawn in device-independent pixels, then scaled.
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - drawing (GDI+). Everything is drawn in device-independent pixels, then scaled.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

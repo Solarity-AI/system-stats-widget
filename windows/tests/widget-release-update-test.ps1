@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+# SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 # widget-release-update-test.ps1: checks the Solarity widget release updater (widget-release-update.ps1) with a fake
 # GitHub release on disk: register, up to date, install a newer release, refuse a bad checksum, never downgrade,
 # find the version of a widget folder, unregister. No network, no Task Scheduler change. Exit 0 = all passed.

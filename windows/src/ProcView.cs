@@ -1,4 +1,6 @@
-﻿// HW Widget for Windows - "Show all processes": every program in a sortable, filterable list, and the filter it uses.
+﻿// SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
+// SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
+// HW Widget for Windows - "Show all processes": every program in a sortable, filterable list, and the filter it uses.
 // C# 5 only. Copied from the CI widget's "Show all jobs" window (AllView.cs), with this widget's own columns.
 using System;
 using System.Collections.Generic;
