@@ -177,8 +177,8 @@ Each command removes the widget, its startup entry and its settings (on Windows 
 | Windows | `windows\tests\widget-release-update-test.ps1` | 19 checks of the daily release check against a fake release on disk: register, up to date, install a newer release, refuse a bad or missing checksum, never downgrade, a failed installer, an installer that leaves a program running, unregister |
 | Windows | `powershell -File tools\package.ps1` | Builds the release download in `dist\`: `hw-widget-windows.zip`, `SHA256SUMS.txt` and `release-notes.md`; fails when `AppInfo.Version`, the newest CHANGELOG version and the tag differ |
 | Windows | `windows\bin\HWWidget.exe --render <dir> [<w>x<h>]` / `--probe <secs> <csv>` / `--cost <secs> <report> [card <w> <h> <scale>]` | PNG renders of every state, or of the details card at 100% and 150% for a w×h DIP screen (monitor and work area alike) / live sensor log / the widget's own CPU use while sampling |
-| Linux | `sh linux/tests/run-docker.sh` | 139 parser, sensor-tree, nvidia-smi, clock, contrast, model and menu checks, 15 GNOME 42 module checks and 17 install and uninstall checks, in Docker on Debian trixie (GNOME 45+) and Ubuntu 22.04 (GNOME 42), plus PNG renders in `linux/tests/out` |
-| macOS | `sh macos/tests/run-docker.sh` | 75 model, parser, settings, contrast, menu and menu-bar fit checks of the shared core, on Linux in Docker |
+| Linux | `sh linux/tests/run-docker.sh` | 141 parser, sensor-tree, nvidia-smi, clock, contrast, model and menu checks, 15 GNOME 42 module checks and 17 install and uninstall checks, in Docker on Debian trixie (GNOME 45+) and Ubuntu 22.04 (GNOME 42), plus PNG renders in `linux/tests/out` |
+| macOS | `sh macos/tests/run-docker.sh` | 76 model, parser, settings, contrast, menu and menu-bar fit checks of the shared core, on Linux in Docker |
 | macOS | `sh macos/tests/build-test.sh` | 4 checks that `macos/build.sh` compiles for the Mac's own chip (Apple silicon, also from a Rosetta shell, or Intel), with fake build tools, on any OS |
 | macOS | `HWWidget --self-test`, `--probe 10`, `--render <dir>` | The same checks, a live sensor log and PNG renders, on a Mac |
 

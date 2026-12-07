@@ -9,6 +9,8 @@
 - Windows: when the uninstaller can't be started from the menu, the message names the file to double-click and its folder.
 - Website: it says the card opens on a click (not on hover), names the daily release check as the widget's only network call, and its Copy button selects the command when the browser won't copy it.
 - README: the Troubleshooting table points to `error.log` in the data folder, and Develop and test lists the 1 verify command `sh tools/verify.sh`.
+- Linux: CPU no longer jumps to 100 % when the kernel's iowait counter goes down between 2 samples.
+- Linux: memory no longer shows a negative value in containers that report more available memory than total.
 
 ## 1.6.0 (2026-12-07)
 
