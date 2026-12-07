@@ -101,7 +101,7 @@ h2{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-
 .steps p{margin:0 0 10px;color:var(--dim)}
 .code{display:flex;align-items:center;gap:10px;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px}
 .code code{flex:1;min-width:0;font:14px/1.5 "Cascadia Code",Consolas,ui-monospace,monospace;overflow-x:auto;white-space:nowrap}
-.copy{flex:none;font:600 13px/1 inherit;font-family:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer}
+.copy{flex:none;font-weight:600;font-size:13px;line-height:1;font-family:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer}
 .copy:hover{border-color:var(--dim)}
 table{width:100%;border-collapse:collapse;font-size:15px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 th,td{text-align:left;padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -144,7 +144,7 @@ footer a{color:var(--dim)}
 <div class="wrap hero">
   <span class="eyebrow">Free · Windows 10 and 11 · also GNOME and macOS</span>
   <h1>Your PC's <span class="grad">temperature, CPU and GPU</span>, always on the taskbar</h1>
-  <p class="lead">A small, colorful pill shows the temperature, CPU, memory, GPU and your live download speed. Hover for the details card with the busiest programs and a 24-hour chart. It is built on your PC and runs there only: no network calls from the widget, no telemetry, no sign-up.</p>
+  <p class="lead">A small, colorful pill shows the temperature, CPU, memory, GPU and your live download speed. Click it for the details card with the busiest programs and a 24-hour chart. It is built on your PC and runs there only: no telemetry, no sign-up, and the widget makes no network calls; only the daily release check asks GitHub for a newer release.</p>
   <div class="cta">
     <a class="btn primary" href="https://github.com/Solarity-AI/system-stats-widget/releases/latest/download/hw-widget-windows.zip">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg>Download for Windows</a>
@@ -166,13 +166,13 @@ footer a{color:var(--dim)}
 <section id="features">
   <div class="wrap">
     <h2>What matters, at a glance</h2>
-    <p class="sub">Glance at the pill, hover for the card, click to pin it, right-click for settings.</p>
+    <p class="sub">Glance at the pill, click it for the card, click again to close it, right-click for settings.</p>
     <div class="grid">
       <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0z"/></svg></div><h3>5 numbers in 1 pill</h3><p>Temperature, CPU, memory, GPU (or disk when there is no GPU) and download speed. Temperature, CPU, memory and GPU turn amber, then red, as they get high.</p></div>
       <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h13"/></svg></div><h3>The busiest programs</h3><p>The card lists the 5 busiest programs under CPU, memory, each GPU and disk, the 5 hottest sensors and the 5 programs with the most open connections. <b>Show all programs</b> opens every program in a list you can search, filter and sort.</p></div>
       <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 18l6-6 4 4 6-8"/></svg></div><h3>The last 24 hours</h3><p>A chart of CPU and temperature, from 5-minute averages kept for 15 days on your PC, with the day's peak and the 15-day peak.</p></div>
       <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2zM10 21h4"/></svg></div><h3>Alerts you can snooze</h3><p>A Windows notification when CPU or memory stays high, or the temperature stays hot, for over a minute. Snooze them for an hour or until tomorrow morning.</p></div>
-      <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><h3>Private by design</h3><p>The code makes no network calls. The download speed comes from your network adapters' byte counters, not a speed test.</p></div>
+      <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><h3>Private by design</h3><p>The widget makes no network calls; only the daily release check asks GitHub for a newer release. The download speed comes from your network adapters' byte counters, not a speed test.</p></div>
       <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3>Feels native on Windows 11</h3><p>Light and dark themes, per-monitor DPI, a pill on every taskbar, and it hides while a full-screen app is in front.</p></div>
     </div>
   </div>
@@ -237,7 +237,7 @@ footer a{color:var(--dim)}
     </table>
     </div>
     <ul class="checks">
-      <li>No network calls, no telemetry, no analytics, no account</li>
+      <li>No telemetry, no analytics, no account; the only network call is the daily release check on GitHub</li>
       <li>No admin rights; the optional CPU temperature helper asks once</li>
       <li>Edit <code>settings.ini</code> by hand and the widget picks it up while running</li>
       <li>The source is in the repository: the installer builds it on your PC</li>
@@ -278,7 +278,9 @@ document.querySelectorAll('.copy').forEach(function (b) {
   b.addEventListener('click', function () {
     var t = document.getElementById(b.dataset.copy).textContent;
     var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1600); };
-    if (navigator.clipboard) { navigator.clipboard.writeText(t).then(done, function () {}); }
+    // No clipboard (an http:// copy of the page, or the browser refused): select the command so Ctrl+C copies it.
+    var select = function () { var r = document.createRange(); r.selectNodeContents(document.getElementById(b.dataset.copy)); var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = 'Press Ctrl+C'; setTimeout(function () { b.textContent = 'Copy'; }, 2400); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(t).then(done, select); } else { select(); }
   });
 });
 </script>

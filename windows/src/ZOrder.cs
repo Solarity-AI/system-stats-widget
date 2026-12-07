@@ -83,16 +83,16 @@ namespace HwWidget
             "Windows.UI.Input.InputSite.WindowClass", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland",
             "ControlCenterWindow", SolarityWidgets.Strip.ClassName };
         static readonly string[] ShellProcesses = { "explorer", "StartMenuExperienceHost", "SearchHost", "SearchApp",
-            "ShellExperienceHost", "ShellHost", "TextInputHost",
-            // Screenshot overlays (Win+Shift+S, Print Screen) cover the monitor while you pick an area: not a full-screen app.
-            "SnippingTool", "ScreenClippingHost", "ScreenSketch" };
+            "ShellExperienceHost", "ShellHost", "TextInputHost" };
 
         public static bool IsShellClass(string cls) { return Array.IndexOf(ShellClasses, cls) >= 0; }
 
         public static bool IsShellProcess(string process)
         {
             foreach (string p in ShellProcesses) if (string.Equals(p, process, StringComparison.OrdinalIgnoreCase)) return true;
-            return false;
+            // Screenshot overlays (Win+Shift+S, Print Screen) cover the monitor while you pick an area: not a full-screen
+            // app. Their names live in the shared strip, so the pill and the strip skip the same ones.
+            return SolarityWidgets.Strip.IsScreenshotProcess(process);
         }
 
         // Strip version 2: while the strip's host lays the pills out (managed), the pill keeps the spot the host gave it
