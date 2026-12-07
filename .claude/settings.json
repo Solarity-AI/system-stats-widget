@@ -22,11 +22,21 @@
       "Bash(gh issue list:*)",
       "Bash(gh issue view:*)",
       "Bash(gh run view:*)",
-      "Bash(gh run list:*)"
+      "Bash(gh run list:*)",
+      "Bash(sh macos/tests/build-test.sh)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File tools/package.ps1)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File tools/package.ps1:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git grep:*)",
+      "Bash(git branch --show-current)",
+      "Bash(git tag --list:*)"
     ],
     "ask": [
       "Edit(./windows/src/WidgetStrip.cs)",
-      "Write(./windows/src/WidgetStrip.cs)"
+      "Write(./windows/src/WidgetStrip.cs)",
+      "Edit(./windows/widget-release-update.ps1)",
+      "Write(./windows/widget-release-update.ps1)"
     ],
     "deny": [
       "Read(./.env)",

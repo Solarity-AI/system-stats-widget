@@ -2,12 +2,15 @@
 # The repo's 1 verify command: sh tools/verify.sh [privacy|windows|windows-core|linux|macos|macos-core ...]
 # With no argument it runs every platform check this machine can run; CI calls it with 1 platform per job.
 #   privacy       tools/privacy-check.sh: no tokens, user folders or private names in tracked files (runs anywhere)
-#   windows       windows/tests/run.ps1: build, --selftest, scripts-test.ps1 (needs Windows)
+#   windows       windows/tests/run.ps1: build, --selftest, widget-release-update-test.ps1, scripts-test.ps1 (needs Windows)
 #   windows-core  windows/tests/run.ps1 -SkipScripts: build and --selftest only, the fast loop for windows/src (needs Windows)
 #   linux         linux/tests/run-docker.sh: GNOME extension tests in Docker
-#   macos-core    macos/tests/run-docker.sh: the shared Swift core's self-test in Docker
+#   macos-core    macos/tests/build-test.sh (macos/build.sh's target, fake tools), then macos/tests/run-docker.sh:
+#                 the shared Swift core's self-test in Docker
 #   macos         macos/build.sh, then the app's --self-test and a 6 s live probe (needs a Mac)
 # Prints PASS, FAIL or SKIP per platform and exits non-zero when any check fails.
+# The passing checks' own "PASS <name>" lines are counted, not printed (a Windows run has about 330 of them), so the
+# output shows only failures, warnings and totals; VERIFY_VERBOSE=1 prints every line.
 set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root" || exit 1
@@ -36,20 +39,34 @@ if [ $# -eq 0 ]; then
   if [ "$os" = Darwin ]; then set -- "$@" macos; else echo "SKIP macos (needs a Mac)"; fi
   if has_docker; then set -- "$@" linux macos-core; else echo "SKIP linux, macos-core ($no_docker)"; fi
 fi
-fails=0
-for p in "$@"; do
-  echo "== $p"
-  case "$p" in
+run_platform() {
+  case "$1" in
     privacy) sh tools/privacy-check.sh ;;
     windows) powershell -NoProfile -ExecutionPolicy Bypass -File windows/tests/run.ps1 ;;
     windows-core) powershell -NoProfile -ExecutionPolicy Bypass -File windows/tests/run.ps1 -SkipScripts ;;
     linux) if has_docker; then sh linux/tests/run-docker.sh; else echo "$no_docker"; false; fi ;;
-    macos-core) if has_docker; then sh macos/tests/run-docker.sh; else echo "$no_docker"; false; fi ;;
+    macos-core) sh macos/tests/build-test.sh || return 1
+      if has_docker; then sh macos/tests/run-docker.sh; else echo "$no_docker"; false; fi ;;
     macos)
       bin="macos/build/HW Widget.app/Contents/MacOS/HWWidget"
       ./macos/build.sh && "$bin" --self-test && "$bin" --probe 6 ;;
-    *) echo "unknown platform: $p"; false ;;
+    *) echo "unknown platform: $1"; false ;;
   esac
-  if [ $? -eq 0 ]; then echo "PASS $p"; else echo "FAIL $p"; fails=$((fails + 1)); fi
+}
+fails=0
+for p in "$@"; do
+  echo "== $p"
+  if [ "${VERIFY_VERBOSE:-0}" = 1 ]; then
+    run_platform "$p"; rc=$?
+  else
+    # sh has no pipefail: the platform's exit code goes through a temp file, and awk (unlike grep -v) exits 0 even
+    # when it drops every line.
+    rc_file=$(mktemp) || exit 1
+    { run_platform "$p" 2>&1; echo $? > "$rc_file"; } |
+      awk '/^PASS /{n++; next} {print; fflush()} END{if (n) printf "(%d passing checks not shown: VERIFY_VERBOSE=1 shows them)\n", n}'
+    rc=$(cat "$rc_file"); rm -f "$rc_file"
+    [ -n "$rc" ] || rc=1
+  fi
+  if [ "$rc" -eq 0 ]; then echo "PASS $p"; else echo "FAIL $p"; fails=$((fails + 1)); fi
 done
 [ "$fails" -eq 0 ]
