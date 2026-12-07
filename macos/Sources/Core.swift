@@ -283,6 +283,14 @@ func diskBusy(_ prev: [String: UInt64]?, _ cur: [String: UInt64], ms: Double) ->
     return best
 }
 
+/// Per-drive busy time keyed by registry entry ID, which stays with its drive: a loop index moves to another
+/// drive when one is ejected or mounted, and subtracting 2 drives' counters reads as 100 % busy (#158).
+func diskCounters(_ drives: [(id: UInt64, busyNs: UInt64)]) -> [String: UInt64] {
+    var out: [String: UInt64] = [:]
+    for d in drives { out["\(d.id)"] = d.busyNs }
+    return out
+}
+
 /// Delta of a 32-bit counter (if_data bytes, CPU ticks). A drop of more than half the range is a wrap; a
 /// smaller drop is a counter that restarted (adapter re-plugged, driver reset), which counts from 0.
 func counterDelta(_ prev: UInt64, _ cur: UInt64, wrap: UInt64 = 1 << 32) -> UInt64 {
@@ -457,6 +465,10 @@ func coreSelfTest() -> (passed: Int, failed: Int) {
     check("mem: purgeable larger than internal does not underflow", memoryUsed(pageSize: 1, internalPages: 1, purgeable: 5, wired: 0, compressed: 0) == 0)
     check("disk: busiest drive 25% over 2 s", abs(diskBusy(["disk0": 0, "disk1": 0], ["disk0": 500_000_000, "disk1": 100], ms: 2000) - 25) < 0.01)
     check("disk: first sample -> NaN", diskBusy(nil, ["disk0": 1], ms: 2000).isNaN)
+    let drivesBefore = diskCounters([(id: 10, busyNs: 1_000_000_000), (id: 11, busyNs: 100_000_000), (id: 12, busyNs: 9_000_000_000)])
+    let drivesAfter = diskCounters([(id: 10, busyNs: 1_010_000_000), (id: 12, busyNs: 9_005_000_000)])
+    let drivesMounted = diskCounters([(id: 10, busyNs: 1_012_000_000), (id: 13, busyNs: 7_000_000_000), (id: 12, busyNs: 9_006_000_000)])
+    check("TC-133 disk: a drive ejected or mounted keeps the real load", abs(diskBusy(drivesBefore, drivesAfter, ms: 2000) - 0.5) < 0.01 && abs(diskBusy(drivesAfter, drivesMounted, ms: 2000) - 0.1) < 0.01)
     check("net: 32-bit wrap", counterDelta(4_294_967_000, 200) == 496)
     let twoIfaces: NetCounters = ["en0": (rx: 1_000, tx: 500), "en5": (rx: 3_000_000_000, tx: 9_000)]
     check("net: interface unplugged -> no spike", netDelta(twoIfaces, ["en0": (rx: 1_400, tx: 600)]) == (400, 100))

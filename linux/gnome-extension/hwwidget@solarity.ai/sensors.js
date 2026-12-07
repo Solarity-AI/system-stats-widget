@@ -46,14 +46,23 @@ export function parseCpuTimes(stat) {
     const line = (stat || '').split('\n').find(l => l.startsWith('cpu '));
     if (!line) return null;
     const v = line.trim().split(/\s+/).slice(1).map(Number);
-    const idle = (v[3] || 0) + (v[4] || 0);
-    const total = v.slice(0, 8).reduce((a, b) => a + (b || 0), 0);
-    return {idle, total};
+    const fields = [];
+    for (let i = 0; i < 8; i++) fields.push(v[i] || 0);
+    const idle = fields[3] + fields[4];
+    const total = fields.reduce((a, b) => a + b, 0);
+    return {idle, total, fields};
 }
 
+// Each field's delta is clamped at 0 (as htop and procps do): the kernel docs say iowait can go down,
+// and a falling iowait made the idle delta negative, which read as 100 % busy (#490).
 export function cpuPercent(prev, cur) {
-    if (!prev || !cur) return NaN;
-    const dt = cur.total - prev.total, di = cur.idle - prev.idle;
+    if (!prev || !cur || !prev.fields || !cur.fields) return NaN;
+    let dt = 0, di = 0;
+    for (let i = 0; i < 8; i++) {
+        const d = Math.max(0, cur.fields[i] - prev.fields[i]);
+        dt += d;
+        if (i === 3 || i === 4) di += d;
+    }
     if (dt <= 0) return NaN;
     return Math.max(0, Math.min(100, 100 * (1 - di / dt)));
 }
@@ -67,7 +76,9 @@ export function parseMeminfo(text) {
     if (!kv.MemTotal) return null;
     const avail = kv.MemAvailable ?? (kv.MemFree + (kv.Buffers || 0) + (kv.Cached || 0));
     const gb = 1024 ** 3;
-    return {totalGB: kv.MemTotal / gb, usedGB: (kv.MemTotal - avail) / gb, percent: 100 * (kv.MemTotal - avail) / kv.MemTotal};
+    // Containers can report MemAvailable above MemTotal: used memory stays within 0..MemTotal (#491).
+    const used = Math.max(0, Math.min(kv.MemTotal, kv.MemTotal - avail));
+    return {totalGB: kv.MemTotal / gb, usedGB: used / gb, percent: 100 * used / kv.MemTotal};
 }
 
 export function cpuNameFrom(cpuinfo) {
