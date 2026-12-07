@@ -999,7 +999,7 @@ namespace HwWidget
                 using (LinearGradientBrush db = new LinearGradientBrush(new RectangleF(x, y + 7, 15, 15), Palette.Hex("#22D3EE"), Palette.Hex("#34D399"), 45f))
                     g.FillEllipse(db, x, y + 7, 15, 15);
                 Text(g, "Hardware", hf, p.Text, new RectangleF(x + 24, y, 240, 28), StringAlignment.Near);
-                Text(g, pinned ? "Pinned" : "Live", bf, pinned ? PinnedColor(p) : p.SubText, new RectangleF(x + w - 160, y + 2, 160, 26), StringAlignment.Far);
+                Text(g, "Live", bf, p.SubText, new RectangleF(x + w - 160, y + 2, 160, 26), StringAlignment.Far);
                 y = card.Y + HeadH;
 
                 float gap = Gap(l), line = Line(l), head = ListHead(l);
@@ -1054,7 +1054,7 @@ namespace HwWidget
                 g.ResetClip();
                 if (!string.IsNullOrEmpty(note))
                     Text(g, note, bf, p.Warn, new RectangleF(x, noteY + 2, w, NoteH - 2), StringAlignment.Near);
-                Text(g, pinned ? "Click to unpin · right-click for options" : "Click to pin · right-click for options",
+                Text(g, ZOrder.CloseHint + " · right-click for options",
                      bf, p.SubText, new RectangleF(x, footY + 4, w, FootH - 10), StringAlignment.Near);
             }
             return bmp;

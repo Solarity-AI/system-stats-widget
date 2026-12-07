@@ -519,5 +519,10 @@ try {
     Remove-Item -LiteralPath $env:SOLARITY_WIDGET_UPDATE_HOME -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# The card opens on a click only (owner request 2026-12-06): the hover check never shows or hides it.
+$appSrc = Get-Content -Raw (Join-Path $PSScriptRoot '..\src\App.cs')
+$hoverBody = [regex]::Match($appSrc, '(?s)void HoverLogic\(\)\s*\{.*?\n        \}').Value
+Check 'click only: hovering a pill never opens or closes the card' (($hoverBody.Length -gt 0) -and ($hoverBody -notmatch 'ShowCard|HideQuiet'))
+
 Write-Host "$fails failed"
 exit $fails

@@ -8,13 +8,13 @@
 - **Next action:** close or pause the busy program, open "Show all programs", or let the machine cool down.
 - **Evidence they need:** temperature, CPU, memory, GPU, disk and network now; the programs behind each; the last 24 hours.
 
-Hardest screen: the hover card on a 14" laptop (1536×960 DIP monitor, 1536×872 work area) with 2 GPUs, several drives and adapters.
+Hardest screen: the details card on a 14" laptop (1536×960 DIP monitor, 1536×872 work area) with 2 GPUs, several drives and adapters.
 Then: the pill (normal, warm, hot, unknown), the "Show all programs" window, the alerts.
 
 ## Direction: "Solarity widget family"
 
 The pill and card follow the Solarity taskbar widgets (CI Widget, Machines Widget, AI usage widgets): a dark or light
-capsule on the taskbar or the shared widget strip, and a card that opens on hover.
+capsule on the taskbar or the shared widget strip, and a card that opens on a click (never on hover) and closes on the next click.
 
 - The pill is a **row of metric cells**: temperature, CPU, RAM, then GPU or disk, then network. Each cell has its label,
   value and a thin bar. Warm values turn amber, critical values turn amber-to-red, so state never relies on colour alone.
@@ -101,6 +101,6 @@ Colours live in `windows/src/Render.cs` (`Palette`, `Painter`), `linux/.../model
 
 ## Taste
 
-- Owner: the hover card must be big enough to read (80% of the screen wide, since 2026-11-29; was half), with the top programs in every list: 5 lines where the card has room (a 1440 px tall screen), 4 on a laptop-sized screen (960 DIP), where 5 would need a 797 DIP card and the 80% card is 768.
+- Owner: the details card must be big enough to read (80% of the screen wide, since 2026-11-29; was half), with the top programs in every list: 5 lines where the card has room (a 1440 px tall screen), 4 on a laptop-sized screen (960 DIP), where 5 would need a 797 DIP card and the 80% card is 768.
 - Owner: no pink or magenta anywhere.
 - Owner: the card must open and close in under 1 s.
