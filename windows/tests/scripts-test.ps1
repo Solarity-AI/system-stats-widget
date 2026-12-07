@@ -356,6 +356,20 @@ try {
         else { CheckRun 'TC-312 installer: the old-helper note still shows without --cpu-temp' (($out -match 'OK   HW Widget installed') -and $note) $out $v }
         CheckRun "installer: exit code 0 from the widget$(if ($arg) { " with $arg" }) exits 0 with the release check on" (($script:copyExit -eq 0) -and (Get-UpdateCfg $v)) "exit $($script:copyExit)`n$out" $v
     }
+    # TC-318: an old exe that stays in use for a while after taskkill (a busy PC, a watchdog check that was running) is
+    # retried until it is free: the install still succeeds. A helper holds the old exe open for 8 seconds.
+    $v = New-Scenario 'held'
+    $copy = New-Copy (Join-Path $v.HWW_T_STATE 'repo') $installerName
+    $exe = Join-Path $v.LOCALAPPDATA 'Programs\HW Widget\HWWidget.exe'
+    Set-Old $exe
+    $ready = Join-Path $v.HWW_T_STATE 'held.ready'
+    $hold = "`$f = [IO.File]::Open('$exe', 'Open', 'Read', 'Read'); [IO.File]::WriteAllText('$ready', 'x'); Start-Sleep 8; `$f.Close()"
+    $holder = Start-Process powershell -ArgumentList '-NoProfile', '-Command', $hold -WindowStyle Hidden -PassThru
+    for ($i = 0; $i -lt 100 -and -not (Test-Path -LiteralPath $ready); $i++) { Start-Sleep -Milliseconds 100 }
+    $out = Invoke-Copy $copy '' $v 90
+    try { $holder.WaitForExit(15000) | Out-Null } catch { }
+    $ok = (Test-Path -LiteralPath $ready) -and ($script:copyExit -eq 0) -and ($out -match 'OK   HW Widget installed') -and ($out -notmatch 'ERROR') -and -not (Test-Old $exe)
+    CheckRun "TC-318 installer: an old exe held for 8 s after taskkill is retried and replaced (exit $($script:copyExit))" $ok $out $v
     # TC-248 (QA-08): the install outside the app starts even on battery power (schtasks /Run /I).
     $v = New-Scenario 'battery'
     $copy = New-Copy (Join-Path $v.HWW_T_STATE 'repo') $installerName
