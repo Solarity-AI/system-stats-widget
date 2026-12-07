@@ -435,12 +435,14 @@ namespace HwWidget
         }
 
         // ------------------------------------------------------------------ the hover card
-        // 80% x 80% of the screen: exactly 80% of the monitor's width and 80% of its height (rounded; only kept inside the
-        // work area less its margins), the same size for short and long content: spare height makes the chart taller.
+        // The whole screen: the card fills the work area of the pill's monitor, all of its width and height (the taskbar and
+        // the pill stay visible for the click that closes it), the same size for short and long content: spare height makes
+        // the chart taller. CardZoom: the card is laid out on the work area divided by it and drawn that much larger, so its
+        // text, rows and spacing read easily on the full-screen card.
         // 2 columns from 760 DIP wide, the 14" laptop included (live meters, per-core CPU, drives, adapters and, when room
         // is short, the chart on the left; the top-5 lists on the right), 1 column below (each list beside its meter).
         public const float CardMargin = 14, TwoColumnsFrom = 760;
-        public const double CardWidthFrac = 0.8;   // the card's share of the monitor's width and height
+        public const float CardZoom = 1.1f;
         public const float DefaultWorkW = 1536, DefaultWorkH = 912;   // the 14" laptop's work area, when none is given
         public const float Pad = 20, ColGap = 32, HeadH = 54, FootH = 34, NoteH = 24;
         // Roomy sizes (the 27" Dell), then compact ones (the laptop): meters, list lines, list headings, gaps.
@@ -475,18 +477,17 @@ namespace HwWidget
             public bool Compact, CoreStrip, MergeGpu, ChartLeft; public float Plot;   // Plot: the chart's frame height, 0 = no chart
         }
 
-        // The card's width in DIP: 80% of the monitor's width, at most the work area's less the margins.
+        // The card's width in DIP: all of the work area's width (monitorW no longer changes it; it stays for the callers).
         public static float CardWidth(float monitorW, float workW)
         {
-            float w = (float)Math.Round(monitorW * CardWidthFrac, MidpointRounding.AwayFromZero);
-            return Math.Max(1f, Math.Min(w, workW - 2 * (CardMargin + 6)));   // 1 DIP only so a bitmap is never empty
+            return Math.Max(1f, workW);   // 1 DIP only so a bitmap is never empty
         }
         public static float CardWidth(float workW) { return CardWidth(workW, workW); }
 
         // The card's height in DIP: the same rule on the monitor's and the work area's heights.
         public static float CardHeight(float monitorH, float workH) { return CardWidth(monitorH, workH); }
 
-        // Most detail first; each step gives up a little until the card fits its height (80% of the monitor). The chart and
+        // Most detail first; each step gives up a little until the card fits its height (the work area's). The chart and
         // the spacing shrink, and the GPU lists merge, before any list goes under 5 lines.
         // { list lines, compact, merge GPU lists, per-core (2 bars, 1 strip, 0 none), drives and adapters, chart frame, chart on the left }
         static readonly int[][] FitSteps = {
@@ -970,11 +971,14 @@ namespace HwWidget
             List<Row> rows = CardRows(s, fahrenheit, p);
             F(TitlePx, FontStyle.Bold); F(SectionPx, FontStyle.Bold); F(ValuePx, FontStyle.Bold); F(BodyPx, FontStyle.Regular); F(BodyPx, FontStyle.Bold);   // every tier on the first frame
             F(CompactPx, FontStyle.Regular); F(CompactPx, FontStyle.Bold);
-            CardLayout l = Layout(rows, HasTrend(trend), !string.IsNullOrEmpty(note), monitorW, monitorH, workW, workH);
-            const float M = CardMargin;
+            // Laid out on the work area divided by CardZoom and drawn CardZoom larger: the body lands on the whole work area,
+            // while the shadow margin (CardMargin / CardZoom zoomed DIP) stays CardMargin DIP, as the caller places it.
+            const float Z = CardZoom;
+            CardLayout l = Layout(rows, HasTrend(trend), !string.IsNullOrEmpty(note), monitorW / Z, monitorH / Z, workW / Z, workH / Z);
+            const float M = CardMargin / Z;
             float W = l.W + M * 2, H = l.H + M * 2;
-            Bitmap bmp = new Bitmap((int)Math.Ceiling(W * scale), (int)Math.Ceiling(H * scale), PixelFormat.Format32bppArgb);
-            using (Graphics g = Prep(bmp, scale))
+            Bitmap bmp = new Bitmap((int)Math.Ceiling(W * scale * Z - 0.01f), (int)Math.Ceiling(H * scale * Z - 0.01f), PixelFormat.Format32bppArgb);
+            using (Graphics g = Prep(bmp, scale * Z))
             {
                 RectangleF card = new RectangleF(M, M, l.W, l.H);
                 // shadow: stacked translucent rounded rects, blended only around the card (its middle is painted over anyway)

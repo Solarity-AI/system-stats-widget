@@ -53,8 +53,8 @@ Turn the download cell off with **Show download speed** in the same menu.
 The colour is judged on the whole number shown, so `75%` CPU is always amber.
 An unknown value shows a dim dash instead of a guess.
 
-On Windows, the details card is a fixed 80% of the screen wide and tall (80% of the monitor, kept inside the work
-area; the chart fills the spare height), in 2 columns from 760 DIP wide (a 14" laptop included). It lists the **5 busiest processes** under CPU (share of all cores),
+On Windows, the details card fills the whole screen above the taskbar (the monitor's work area, with text and spacing
+drawn 10% larger so it reads easily; the chart fills the spare height), in 2 columns from 760 DIP wide (a 14" laptop included). It lists the **5 busiest processes** under CPU (share of all cores),
 Memory (private working set, as Task Manager shows it), each GPU (busiest engine) and Disk, the **5 hottest sensors**
 and the **5 programs with the most open connections**, plus per-core CPU bars, each drive's used space and busy time and
 each network adapter's speeds. On a laptop-size screen the rows get compact, the chart moves beside the meters and

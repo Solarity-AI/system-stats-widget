@@ -18,9 +18,10 @@ capsule on the taskbar or the shared widget strip, and a card that opens on a cl
 
 - The pill is a **row of metric cells**: temperature, CPU, RAM, then GPU or disk, then network. Each cell has its label,
   value and a thin bar. Warm values turn amber, critical values turn amber-to-red, so state never relies on colour alone.
-- **Card size (Windows):** a fixed 80% × 80% of the pill's monitor (rounded to the DIP, no minimum), kept inside the
-  work area less its margins: 1229 × 768 DIP on the 14" laptop, 2048 × 1152 on the 27" Dell, for short and long content
-  alike. The size is recomputed for the monitor and DPI the card opens on, and the card is kept on screen. GNOME and
+- **Card size (Windows):** the whole work area of the pill's monitor (the taskbar and the pill stay visible for the click
+  that closes it): 1536 × 872 DIP on the 14" laptop, 2560 × 1352 on the 27" Dell, for short and long content alike. Its
+  text, rows and spacing are drawn 1.1× larger (`CardZoom`): it lays out on the work area divided by 1.1 (793 DIP tall
+  on the laptop, was 768 at 80%), so it reads more easily and still shows more than the 80% card. The size is recomputed for the monitor and DPI the card opens on, and the card is kept on screen. GNOME and
   macOS keep their own card sizes.
 - **Spare height:** the chart's frame grows into its column's spare height (under the meters on the left, or under both
   columns), the snooze line and footer sit at the card's bottom, and what is still left stays at the bottom of a
@@ -101,6 +102,6 @@ Colours live in `windows/src/Render.cs` (`Palette`, `Painter`), `linux/.../model
 
 ## Taste
 
-- Owner: the details card must be big enough to read (80% of the screen wide, since 2026-11-29; was half), with the top programs in every list: 5 lines where the card has room (a 1440 px tall screen), 4 on a laptop-sized screen (960 DIP), where 5 would need a 797 DIP card and the 80% card is 768.
+- Owner: the details card must be big enough to read (the whole screen since 2026-12-07, 10% larger text; 80% from 2026-11-29; half before), with the top programs in every list: 5 lines where the card has room (a 1440 px tall screen), 4 on a laptop-sized screen (960 DIP), where 5 would need a 797 DIP card and the zoomed full-screen card is 793.
 - Owner: no pink or magenta anywhere.
 - Owner: the card must open and close in under 1 s.

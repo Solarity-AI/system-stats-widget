@@ -478,13 +478,13 @@ namespace HwWidget
             string spoken = Painter.CardAccessibleText(last, cfg.Fahrenheit);
             if (Painter.HasTrend(tv)) spoken += ", last 24 hours: " + Painter.TrendPeak(tv, cfg.Fahrenheit).Replace(" · ", ", ").ToLowerInvariant();
             if (spoken != card.AccessibleName) { card.AccessibleName = spoken; card.Text = "HW Widget details: " + spoken; }
-            // The card is sized from the monitor the pill is on, in DIP (exactly 80% of its width and 80% of its height, kept
-            // inside its work area), so a monitor or DPI change gives the new size at the next draw.
+            // The card is sized from the monitor the pill is on, in DIP (all of its work area, wide and tall), so a monitor or
+            // DPI change gives the new size at the next draw.
             float monW = (mon.Right - mon.Left) / scale, monH = (mon.Bottom - mon.Top) / scale;
             float workW = (work.Right - work.Left) / scale, workH = (work.Bottom - work.Top) / scale;
             using (Bitmap b = Painter.Card(last, cfg.Fahrenheit, Palette.For(dark), scale, pinned, SnoozeNote(), tv, monW, monH, workW, workH))
             {
-                int m = (int)Math.Round(Painter.CardMargin * scale), gap = (int)Math.Round(6 * scale);
+                int m = (int)Math.Round(Painter.CardMargin * scale), gap = 0;   // the body lands exactly on the work area
                 int x = ZOrder.CardX(anchor.X + anchor.Width / 2, b.Width, m, gap, work);
                 int y = tb.Height > tb.Width ? anchor.Y - b.Height + m - gap : ZOrder.CardY(tb, mon, b.Height, m, gap);
                 y = ZOrder.ClampCardY(y, b.Height, m, work);
