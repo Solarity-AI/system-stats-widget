@@ -262,8 +262,30 @@ namespace HwWidget
                 check("reload: the widget's own save is not read back", w.Check() == null);
                 File.Delete(path);
                 check("reload: a deleted file keeps the settings in use", w.Check() == null);
+
+                // A scanner or a sync app holds settings.ini while the widget starts: the defaults are used for 1 round,
+                // then the real file is read, so a later save can't write the defaults over it.
+                File.WriteAllText(path, "interval=5\r\nunit=F\r\n");
+                Settings atStart;
+                using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) atStart = Settings.Load(path);
+                ConfigWatch busy = new ConfigWatch(path);
+                if (atStart.LoadFailed) busy.ReadAgain();
+                Settings real = busy.Check();
+                check("reload: settings.ini busy at start is read next round, not replaced by the defaults",
+                    atStart.LoadFailed && atStart.IntervalSec == 2 && real != null && real.IntervalSec == 5 && real.Fahrenheit &&
+                    !Settings.Load(path).LoadFailed && !Settings.Load(Path.Combine(box, "none.ini")).LoadFailed);
             }
             finally { try { Directory.Delete(box, true); } catch { } }
+
+            check("args: a test flag without its file, folder or seconds never starts the widget",
+                TestModes.MissingTestArgument(new string[] { "--render" }) != null && TestModes.MissingTestArgument(new string[] { "--selftest" }) != null &&
+                TestModes.MissingTestArgument(new string[] { "--probe", "5" }) != null && TestModes.MissingTestArgument(new string[] { "--cost", "5" }) != null &&
+                TestModes.MissingTestArgument(new string[] { "--render", "out" }) == null && TestModes.MissingTestArgument(new string[] { "--selftest", "r.txt" }) == null &&
+                TestModes.MissingTestArgument(new string[] { "--probe", "5", "p.csv" }) == null && TestModes.MissingTestArgument(new string[0]) == null &&
+                TestModes.MissingTestArgument(new string[] { "--watchdog" }) == null);
+            string un = WidgetForm.UninstallFailedText(@"C:\HW Widget\Uninstall HW Widget (Windows).cmd", "Access is denied");
+            check("uninstall: a failed start says which file to double-click and where",
+                un.Contains("Access is denied") && un.Contains("double-click \"Uninstall HW Widget (Windows).cmd\" in C:\\HW Widget."));
         }
 
         // --render: the card with the chart, and the "Show all programs" window, from made-up data only.

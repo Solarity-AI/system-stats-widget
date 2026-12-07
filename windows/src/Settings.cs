@@ -36,11 +36,17 @@ namespace HwWidget
         public static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HWWidget"); } }
         internal static string FilePath { get { return Path.Combine(Dir, "settings.ini"); } }
 
-        public static Settings Load()
+        // True when settings.ini exists but could not be read (a scanner or a sync app held it): the widget then starts
+        // with the defaults and reads the file again on the next round instead of saving the defaults over it.
+        internal bool LoadFailed;
+
+        public static Settings Load() { return Load(FilePath); }
+
+        internal static Settings Load(string path)
         {
             // Celsius by default everywhere; Fahrenheit only when chosen in the menu.
-            try { if (File.Exists(FilePath)) return Parse(File.ReadAllLines(FilePath)); }
-            catch { }
+            try { if (File.Exists(path)) return Parse(File.ReadAllLines(path)); }
+            catch { Settings d = new Settings(); d.LoadFailed = true; return d; }
             return new Settings();
         }
 
@@ -170,6 +176,9 @@ namespace HwWidget
 
         // After the widget's own save: its own write is not a change to read back.
         public void Saved() { stamp = Stamp(path); }
+
+        // After a failed start-up read (Settings.LoadFailed): the next round reads the file even though it is unchanged.
+        public void ReadAgain() { stamp = DateTime.MaxValue; }
 
         // The changed file's settings; null = unchanged, deleted, or unreadable now (then read again next round).
         public Settings Check()

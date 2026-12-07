@@ -73,6 +73,7 @@ namespace HwWidget
             tick.Interval = 250; tick.Tick += OnTick;
             outside.Interval = 50; outside.Tick += OutsideTick;
             cfg.Saved = watch.Saved;
+            if (cfg.LoadFailed) watch.ReadAgain();   // settings.ini was busy at start: read it next round, never save defaults over it
             trend.Load(Alerts.UnixSec(DateTime.UtcNow));
         }
 
@@ -737,7 +738,14 @@ namespace HwWidget
             if (cmd == null) return;
             if (MessageBox.Show("Remove HW Widget from this PC?\n\nThis stops it, removes it from Windows startup and deletes its settings.", "HW Widget", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             try { Process.Start(Uninstaller.StartInfo(cmd)); }
-            catch (Exception ex) { MessageBox.Show("The uninstaller could not be started: " + ex.Message, "HW Widget", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { MessageBox.Show(UninstallFailedText(cmd, ex.Message), "HW Widget", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        }
+
+        // The uninstaller error with its next step: the same uninstaller, started by hand from its folder.
+        internal static string UninstallFailedText(string cmd, string reason)
+        {
+            return "The uninstaller could not be started: " + reason + "\n\nTo remove HW Widget, double-click \"" + Path.GetFileName(cmd) +
+                "\" in " + Path.GetDirectoryName(cmd) + ".";
         }
 
         void Quit()
@@ -769,6 +777,8 @@ namespace HwWidget
             try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
             try
             {
+                string usage = TestModes.MissingTestArgument(args);
+                if (usage != null) { Console.Error.WriteLine("Usage: HWWidget.exe " + usage); return 2; }
                 if (args.Length >= 3 && args[0] == "--render") return TestModes.RenderSize(args[1], args[2]);   // --render <dir> <workW>x<workH>, in DIP
                 if (args.Length >= 2 && args[0] == "--render") return TestModes.Render(args[1]);
                 if (args.Length >= 3 && args[0] == "--probe") return TestModes.Probe(int.Parse(args[1], CultureInfo.InvariantCulture), args[2]);

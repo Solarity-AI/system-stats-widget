@@ -69,6 +69,21 @@ namespace HwWidget
             return s;
         }
 
+        // A test flag without its file, folder or seconds (a bare "--render") would fall through to the real widget:
+        // Main returns 2 for it instead. Returns the flag's usage, or null when args are not such a short test flag.
+        public static string MissingTestArgument(string[] args)
+        {
+            if (args == null || args.Length == 0) return null;
+            switch (args[0])
+            {
+                case "--render": return args.Length < 2 ? "--render <dir> [<w>x<h>]" : null;
+                case "--selftest": return args.Length < 2 ? "--selftest <report.txt>" : null;
+                case "--probe": return args.Length < 3 ? "--probe <secs> <csv>" : null;
+                case "--cost": return args.Length < 3 ? "--cost <secs> <report> [card <w> <h> <scale>]" : null;
+                default: return null;
+            }
+        }
+
         public static int Render(string dir)
         {
             Directory.CreateDirectory(dir);

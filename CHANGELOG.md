@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Windows: when settings.ini is busy while the widget starts (an antivirus scan or a sync app), the widget reads it again a moment later instead of starting with the defaults and saving them over your settings.
+- Windows and macOS: a test flag (`--render`, `--selftest`, `--probe`, `--cost`) without its folder, file or seconds now stops with a usage line instead of starting the real widget.
+- Windows: when the uninstaller can't be started from the menu, the message names the file to double-click and its folder.
+- Website: it says the card opens on a click (not on hover), names the daily release check as the widget's only network call, and its Copy button selects the command when the browser won't copy it.
+- README: the Troubleshooting table points to `error.log` in the data folder, and Develop and test lists the 1 verify command `sh tools/verify.sh`.
+
 ## 1.6.0 (2026-12-07)
 
 - Windows: an update no longer fails with "it is still in use" on a busy PC: the installer keeps stopping the old widget and retries the swap for up to 30 seconds.

@@ -69,6 +69,12 @@ if let dir = argValue("--render") {
     exit(0)
 }
 
+// A test flag without its folder or seconds would fall through to the real menu-bar app: stop with its usage instead.
+if args.contains("--render") || args.contains("--probe") {
+    FileHandle.standardError.write("Usage: HWWidget --render <dir> | --probe <seconds>\n".data(using: .utf8)!)
+    exit(2)
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
