@@ -28,10 +28,14 @@ capsule on the taskbar or the shared widget strip, and a card that opens on a cl
   column, never between the header and the content. Content that does not fit after every fitting step is clipped at
   the footer, never drawn past the card's edge.
 - **2 columns from 760 DIP wide** (the 14" laptop included):
-  - Left: the live meters, the per-core CPU bars, each drive's used space and busy time, and each adapter's speeds;
-    on a short card also the chart.
+  - Left: the live meters, the per-core CPU bars, each drive's used space and busy time, and each adapter's speeds,
+    then the chart when that leaves the least blank space. The card is the whole work area tall and the chart grows
+    into what is left, so it goes under the meters, under the lists or under both columns, whichever leaves the
+    shortest blank at a column's bottom (`PlaceChart`).
   - Right: the top-5 lists. Each has a heading that says what it ranks: "CPU · top programs", "Temperature · hottest
-    sensors", "Network · programs by open connections".
+    sensors", "Network · programs by open connections". From a 900 DIP right column (the 2560 monitor) the lists sit
+    in 2 sub-columns, each list in the shorter one, so a name and its number are never 1,000 DIP apart. Each line has a
+    soft rounded tint behind it, clear of the text: its share of the list's biggest number.
 - **1 column below 760 DIP:** each meter has its list beside it; with no lists the meters span the card.
 - **Fitting the height:** when the content would pass the card's height, it gives up detail in this order:
   1. the chart's frame shrinks from 132 to 90 DIP (never lower);
@@ -48,7 +52,9 @@ capsule on the taskbar or the shared widget strip, and a card that opens on a cl
 - **Honest labels:** Windows has no per-program network bytes without admin rights. The Network list therefore ranks
   programs by open connections and says so. The Disk list counts data read, which includes network downloads, and says so.
 - **Last 24 hours** (the card's bottom, full width, or under the left column on a short card): CPU, RAM, GPU and temperature (°C) on 1 shared 0–100 scale. It uses
-  the family's chart style: dotted gridlines at 25/50/75%, hours along the bottom, and peaks below.
+  the family's chart style: dotted gridlines at 25/50/75%, hours along the bottom, and peaks below. The plot sits on a
+  dark inset (darker than the card in the dark theme), and hours with no reading get a hatched band labelled
+  "no data" on a card-coloured chip.
 - **Alerts** are Windows notifications. While snoozed, the card has 1 line above the footer, e.g. "Alerts snoozed until
   tomorrow 08:00".
 

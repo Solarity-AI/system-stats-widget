@@ -54,6 +54,10 @@ namespace HwWidget
             check("size: 2 columns from 760 DIP (laptop and Dell), 1 column below", laptop.Columns == 2 && dell.Columns == 2 && narrow.W < 760 && narrow.Columns == 1);
             check("size: on the Dell every list shows 5, with per-core bars, drives, adapters and the chart grown into the spare height (" + dell.Plot + " DIP)",
                 dell.ListCap == 5 && dell.Cores && !dell.CoreStrip && dell.Details && dell.Plot >= 90 && !dell.Compact);
+            Painter.CardLayout under = Painter.Layout(rows, true, false, 2560 / Z, 1440 / Z, 2560 / Z, 1352 / Z), side = Painter.Layout(rows, true, false, 2560 / Z, 1440 / Z, 2560 / Z, 1352 / Z);
+            under.ChartLeft = under.ChartRight = false; side.ChartLeft = false; side.ChartRight = true;
+            check("size: on the Dell the top-5 lists sit in 2 sub-columns, and the chart goes under both columns, where it leaves less blank than under either one",
+                Painter.ListCols(dell) == 2 && !dell.ChartLeft && !dell.ChartRight && Painter.ChartBlank(rows, under, false) < Painter.ChartBlank(rows, side, false));
             // 5 lines a list need a 797 DIP card on the laptop; its card is 872 / 1.1 = 793 zoomed DIP (was 768 at 80%).
             check("size: on the laptop every list shows 4, compact, with the per-core strip, drives, adapters given back and the chart beside the meters (" + laptop.Plot + " DIP)",
                 laptop.ListCap == 4 && laptop.Compact && laptop.Cores && laptop.CoreStrip && laptop.Details && laptop.ChartLeft && laptop.Plot >= 90);
