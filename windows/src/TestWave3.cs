@@ -100,6 +100,9 @@ namespace HwWidget
                 v.Points.Count > 250 && v.Points.Count <= 289 && v.Points[0].Min + TrendHistory.BucketMin > v.FromMin && v.PeakCpu == 84 && v.LongPeakCpu == 98 && v.Days == 15);
             List<List<TrendPoint>> runs = TrendHistory.Runs(v.Points, false);
             check("trend: the 2-hour sleep breaks the line in 2", runs.Count == 2);
+            List<float[]> nd = Painter.NoDataGaps(v, new System.Drawing.RectangleF(0, 0, 240, 100));
+            check("trend: the 2-hour sleep gets 1 \"no data\" band about 2/24 of the chart wide (" + nd.Count + " band(s))",
+                nd.Count == 1 && nd[0][1] - nd[0][0] > 15 && nd[0][1] - nd[0][0] < 25);
             List<TrendPoint> gaps = new List<TrendPoint> { new TrendPoint(100, 1, 1), new TrendPoint(105, 2, double.NaN), new TrendPoint(120, 3, 3), new TrendPoint(140, 4, 4) };
             check("trend: a gap over 15 minutes or an unknown value starts a new run", TrendHistory.Runs(gaps, false).Count == 2 && TrendHistory.Runs(gaps, true).Count == 3);
             check("trend: the peaks read in the chosen unit; 1 day kept has no long peak",

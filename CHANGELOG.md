@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Windows: the card's 24-hour chart goes where it leaves the least blank space (under the meters, the lists or both), the top-5 lists use 2 sub-columns on the 2560 monitor, and each list line has a soft bar behind it.
+- Windows: the chart has a darker inset and marks hours with no reading as "no data" instead of a blank gap.
+
 ## 1.7.0 (2026-12-07)
 
 - Windows: the details card now fills the whole screen above the taskbar (was 80% × 80%), with 10% larger text and spacing, so it reads more easily and the chart gets more room.
