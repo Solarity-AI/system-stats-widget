@@ -12,6 +12,7 @@
 - README: the Troubleshooting table points to `error.log` in the data folder, and Develop and test lists the 1 verify command `sh tools/verify.sh`.
 - Linux: CPU no longer jumps to 100 % when the kernel's iowait counter goes down between 2 samples.
 - Linux: memory no longer shows a negative value in containers that report more available memory than total.
+- Website and README: the details card and pill pictures are fresh `--render` output, so they show the current full-screen card with its top-programs lists and 24-hour chart.
 
 ## 1.6.0 (2026-12-07)
 
