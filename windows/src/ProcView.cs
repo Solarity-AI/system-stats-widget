@@ -90,6 +90,20 @@ namespace HwWidget
             return list;
         }
 
+        // The list's 1 grey row when nothing shows: why, and the way out ("" = rows are shown).
+        public static string EmptyText(int shown, int total, string search, string show)
+        {
+            if (shown > 0) return "";
+            if (total == 0) return "Reading programs…";
+            string why = (search ?? "").Trim().Length > 0 ? "No program matches \"" + search.Trim() + "\"" : "No program is " + ShowWords(show) + " right now";
+            return why + " · double-click here to clear the filters";
+        }
+
+        static string ShowWords(string show)
+        {
+            return show == "cpu" ? "using the CPU" : show == "gpu" ? "using the GPU" : show == "read" ? "reading data" : "running";
+        }
+
         public static string Count(int shown, int total)
         {
             return shown.ToString("N0", CultureInfo.InvariantCulture) + " of " + total.ToString("N0", CultureInfo.InvariantCulture) + (total == 1 ? " program" : " programs");
@@ -160,7 +174,16 @@ namespace HwWidget
             search.TextChanged += delegate { if (loading) return; saveSoon.Stop(); saveSoon.Start(); Fill(); };
             FormClosed += delegate { if (saveSoon.Enabled) { saveSoon.Stop(); Save(); } saveSoon.Dispose(); };
             show.SelectedIndexChanged += delegate { if (!loading) { Save(); Fill(); } };
+            // The empty row's way out: the search and the Show filter back to all programs.
+            list.ItemActivate += delegate
+            {
+                if (list.SelectedItems.Count == 0 || (list.SelectedItems[0].Tag as string) != ClearTag) return;
+                loading = true; search.Text = ""; show.SelectedIndex = 0; loading = false;
+                Save(); Fill();
+            };
         }
+
+        const string ClearTag = "clear";
 
         readonly Timer saveSoon = new Timer();
 
@@ -196,7 +219,8 @@ namespace HwWidget
         // The selected program and the first visible one, by name: kept across a refill, so a refresh never loses the user's place.
         public string SelectedName { get { return list.SelectedItems.Count > 0 ? list.SelectedItems[0].Tag as string : null; } }
         public void SelectName(string name) { foreach (ListViewItem it in list.Items) it.Selected = name != null && (it.Tag as string) == name; }
-        public int RowCount { get { return list.Items.Count; } }
+        public int RowCount { get { return list.Items.Count - (emptyRow ? 1 : 0); } }   // programs only, never the empty-list row
+        bool emptyRow;
         public string CountText { get { return count.Text; } }
 
         void Fill()
@@ -215,6 +239,13 @@ namespace HwWidget
                 list.Items.Add(it);
                 if (sel != null && r.Name == sel) { it.Selected = true; it.Focused = true; }
                 if (topName != null && r.Name == topName) top = it;
+            }
+            string empty = ProcView.EmptyText(shown.Count, rows.Count, search.Text, ShowKey);
+            emptyRow = empty.Length > 0;
+            if (emptyRow)
+            {
+                ListViewItem e = new ListViewItem(empty); e.Tag = rows.Count > 0 ? ClearTag : null; e.ForeColor = SystemColors.GrayText;
+                list.Items.Add(e);
             }
             list.EndUpdate();
             if (top != null) try { list.TopItem = top; } catch (Exception) { top.EnsureVisible(); }

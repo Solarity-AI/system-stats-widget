@@ -36,7 +36,7 @@ namespace HwWidget
             List<Alert> due = new List<Alert>();
             Track("cpu", cpu, cfg.AlertAt, nowMs, due, delegate(int t, double v)
             {
-                return new string[] { "HW Widget: CPU at " + Fmt.Pct(v), "Above " + t + "% for over 1 minute. Open Task Manager to see which app is using it." };
+                return new string[] { "HW Widget: CPU at " + Fmt.Pct(v), "Above " + t + "% for over 1 minute. Click the HW pill to see which programs use it." };
             });
             Track("ram", ram, cfg.AlertAt, nowMs, due, delegate(int t, double v)
             {

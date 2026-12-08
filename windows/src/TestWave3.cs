@@ -193,6 +193,13 @@ namespace HwWidget
             check("all programs: Show keeps programs using the CPU, the GPU or reading data",
                 ProcView.Apply(rows, "", "cpu", "cpu").Count == 5 && ProcView.Apply(rows, "", "gpu", "cpu").Count == 2 && ProcView.Apply(rows, "", "read", "read")[0].Name == "OneDrive" && ProcView.Apply(rows, "", "read", "read").Count == 5);
             check("all programs: the count says how many are shown of how many", ProcView.Count(2, 340) == "2 of 340 programs" && ProcView.Count(1, 1) == "1 of 1 program" && ProcView.Count(1200, 1500) == "1,200 of 1,500 programs");
+            check("all programs: an empty list says why and how to clear it",
+                ProcView.EmptyText(0, 40, "zz", "") == "No program matches \"zz\" · double-click here to clear the filters"
+                && ProcView.EmptyText(0, 40, "", "gpu").StartsWith("No program is using the GPU") && ProcView.EmptyText(0, 0, "", "") == "Reading programs…" && ProcView.EmptyText(3, 40, "", "") == "");
+            check("card header waits for the first reading instead of saying Live", HwWidget.Painter.HeaderState(new HwSnapshot()).StartsWith("Waiting") && HwWidget.Painter.HeaderState(null).StartsWith("Waiting"));
+            check("temperature helper: success and failure both say what happened",
+                WidgetForm.HelperResultText(true, true).Contains("is installed") && WidgetForm.HelperResultText(true, false).Contains("not installed")
+                && WidgetForm.HelperResultText(false, true).Contains("removed") && WidgetForm.HelperResultText(false, false).Contains("not removed"));
 
             Settings vs = Settings.Parse(new string[] { "view.search=chr", "view.show=gpu", "view.sort=memory" });
             Settings vb = Settings.Parse(vs.Text().Split(new string[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries));
