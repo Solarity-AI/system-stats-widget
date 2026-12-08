@@ -826,6 +826,14 @@ namespace HwWidget
             return rows;
         }
 
+        // The card header's right word: "Live" once a reading exists; before the first one, what the card is waiting for
+        // (its dashes would otherwise read as broken sensors).
+        public static string HeaderState(HwSnapshot s)
+        {
+            bool none = s == null || (double.IsNaN(s.CpuPercent) && double.IsNaN(s.RamPercent));
+            return none ? "Waiting for the first reading…" : "Live";
+        }
+
         public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned) { return Card(s, fahrenheit, p, scale, pinned, null, null); }
         public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned, string note) { return Card(s, fahrenheit, p, scale, pinned, note, null); }
         public static Bitmap Card(HwSnapshot s, bool fahrenheit, Palette p, float scale, bool pinned, string note, TrendView trend)
@@ -1101,7 +1109,7 @@ namespace HwWidget
                 using (LinearGradientBrush db = new LinearGradientBrush(new RectangleF(x, y + 7, 15, 15), Palette.Hex("#22D3EE"), Palette.Hex("#34D399"), 45f))
                     g.FillEllipse(db, x, y + 7, 15, 15);
                 Text(g, "Hardware", hf, p.Text, new RectangleF(x + 24, y, 240, 28), StringAlignment.Near);
-                Text(g, "Live", bf, p.SubText, new RectangleF(x + w - 160, y + 2, 160, 26), StringAlignment.Far);
+                Text(g, HeaderState(s), bf, p.SubText, new RectangleF(x + w - 320, y + 2, 320, 26), StringAlignment.Far);
                 y = card.Y + HeadH;
 
                 float gap = Gap(l), line = Line(l), head = ListHead(l);

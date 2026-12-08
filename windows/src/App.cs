@@ -732,14 +732,23 @@ namespace HwWidget
             menu.Show(Cursor.Position);
         }
 
+        // What happened after the admin prompt, every time: a silent success left users unsure it worked.
+        internal static string HelperResultText(bool install, bool ok)
+        {
+            if (install && ok) return "The CPU temperature helper is installed. The pill shows the CPU temperature within a few seconds.";
+            if (install) return "The CPU temperature helper was not installed: the admin prompt was declined or failed.\n\nTo try again, right-click the pill and choose Enable CPU temperature (admin), then click Yes in the Windows prompt.";
+            if (ok) return "The CPU temperature helper is removed. The pill shows a temperature only while a sensor app such as LibreHardwareMonitor runs.";
+            return "The CPU temperature helper was not removed: the admin prompt was declined or failed.\n\nTo try again, right-click the pill and choose Remove CPU temperature helper (admin), then click Yes in the Windows prompt.";
+        }
+
         // 1 UAC prompt; runs off the UI thread so the pill keeps drawing while Windows asks.
         void ToggleHelper(bool install)
         {
             Thread t = new Thread(delegate()
             {
                 bool ok = HelperSetup.RunElevated(install ? "--install-helper" : "--uninstall-helper");
-                if (!ok && install)
-                    try { BeginInvoke((MethodInvoker)delegate { MessageBox.Show("The CPU temperature helper was not installed: the admin prompt was declined or failed.\n\nTo try again, right-click the pill and choose Enable CPU temperature (admin), then click Yes in the Windows prompt.", "HW Widget", MessageBoxButtons.OK, MessageBoxIcon.Information); }); } catch { }
+                string msg = HelperResultText(install, ok);
+                try { BeginInvoke((MethodInvoker)delegate { MessageBox.Show(msg, "HW Widget", MessageBoxButtons.OK, MessageBoxIcon.Information); }); } catch { }
                 wake.Set();
             });
             t.IsBackground = true; t.Start();
