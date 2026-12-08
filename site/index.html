@@ -70,7 +70,7 @@ h1 .grad{background:linear-gradient(90deg,var(--teal-a),var(--teal-b));-webkit-b
 .fine{margin-top:14px;font-size:14px;color:var(--mute)}
 .stage{margin:46px auto 0;max-width:980px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px 24px 0;overflow:hidden}
 .cards{display:flex;gap:10px;justify-content:center;align-items:flex-end;flex-wrap:wrap}
-.cards img{width:min(360px,100%)}
+.cards img{width:min(932px,100%)}
 .taskbar{margin:18px -24px 0;background:#1c1c1c;border-top:1px solid #2e2e2e;display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:6px 18px;flex-wrap:wrap}
 .taskbar img{height:48px;width:auto}
 .taskbar .clock{color:#e6ecf5;font-size:13px;line-height:1.25;text-align:right;margin-left:10px}
@@ -85,6 +85,8 @@ h2{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-
 .icon svg{width:20px;height:20px}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
 .split img{max-width:400px;margin:0 auto}
+.split.wide{grid-template-columns:1fr}
+.split.wide img{max-width:100%}
 @media (max-width:860px){.split{grid-template-columns:1fr}}
 .pace{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:12px}
 .pace li{display:flex;gap:12px;align-items:flex-start;color:var(--dim)}
@@ -161,8 +163,8 @@ footer a{color:var(--dim)}
 
   <div class="stage" aria-label="The details card in the dark and light themes above the taskbar pill">
     <div class="cards">
-      <img src="images/card-dark.png" width="450" height="678" fetchpriority="high" decoding="async" alt="Dark details card: temperature 61°C, CPU 23%, memory 58%, GPU 12%, integrated GPU 3%, disk 4%, network 178 KB/s down, and a Last 24 hours chart of CPU and temperature with its peaks">
-      <img src="images/card-light.png" width="450" height="678" fetchpriority="high" decoding="async" alt="The same details card in the light theme">
+      <img src="images/card-dark.png" width="1995" height="1215" fetchpriority="high" decoding="async" alt="Dark details card: temperature 61°C, CPU 23%, memory 58%, GPU 12%, integrated GPU 3%, disk 4%, network 178 KB/s down, and a Last 24 hours chart of CPU and temperature with its peaks">
+      <img src="images/card-light.png" width="1995" height="1215" fetchpriority="high" decoding="async" alt="The same details card in the light theme">
     </div>
     <div class="taskbar">
       <img src="images/pill.png" alt="Pill: TEMP 61°, CPU 23%, RAM 58%, GPU 12%, DOWN 178K, each with a small bar" width="568" height="96">
@@ -186,7 +188,7 @@ footer a{color:var(--dim)}
 </section>
 
 <section class="band">
-  <div class="wrap split">
+  <div class="wrap split wide">
     <div>
       <h2>See which program is busy, not just that something is</h2>
       <p class="sub">Open the card and each metric lists its 5 busiest programs: CPU as a share of all cores, memory as Task Manager shows it, each GPU's busiest engine, and data read for disk.</p>
@@ -196,7 +198,7 @@ footer a{color:var(--dim)}
         <li><span class="dot" style="background:var(--red)"></span><span><b>Show all programs:</b> search by name, show only programs using the CPU, the GPU or reading data, and click a column to sort.</span></li>
       </ul>
     </div>
-    <img src="images/card-processes.png" width="450" height="765" alt="Details card with the busiest programs: chrome, Code and MsMpEng under CPU, chrome, Teams and Code under memory, dwm and chrome under GPU, OneDrive and chrome under disk" loading="lazy">
+    <img src="images/card-processes.png" width="1995" height="1215" alt="Details card with the busiest programs: chrome, Code and MsMpEng under CPU, chrome, Teams and Code under memory, dwm and chrome under GPU, OneDrive and chrome under disk" loading="lazy">
   </div>
 </section>
 
