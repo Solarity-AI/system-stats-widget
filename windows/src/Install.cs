@@ -39,7 +39,7 @@ namespace HwWidget
 
     internal static class AppInfo
     {
-        public const string Version = "1.7.0";
+        public const string Version = "1.8.0";
         public const string HomeUrl = "https://github.com/Solarity-AI/system-stats-widget";
         // The maker, shown in the menu (never on the pill) and in the exe's Properties > Details.
         public const string Company = "Solarity AI LLC";
