@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.8.0 (2026-12-08)
+
 - Windows: the card says "Waiting for the first reading…" until the first reading, the CPU alert says to click the HW pill to see which programs use it, the CPU temperature helper says whether it was installed or removed, and an empty "Show all programs" list says why and clears its filters on double-click.
 - Windows: the card's 24-hour chart goes where it leaves the least blank space (under the meters, the lists or both), the top-5 lists use 2 sub-columns on the 2560 monitor, and each list line has a soft bar behind it.
 - Windows: the chart has a darker inset and marks hours with no reading as "no data" instead of a blank gap.

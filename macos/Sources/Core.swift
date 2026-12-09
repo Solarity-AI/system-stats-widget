@@ -4,7 +4,7 @@
 // pure sensor helpers and the self-test. Foundation only, so it also builds and tests on Linux (swift:6.0 Docker).
 import Foundation
 
-let appVersion = "1.7.0"
+let appVersion = "1.8.0"
 // The maker, shown in the menu (never on the menu-bar pill) and in --version.
 let brandLine = "by Solarity AI \u{00B7} solarityai.com"
 let brandURL = "https://solarityai.com"
