@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.9.0 (2026-12-11)
+
+- Windows: the widget now checks GitHub for a newer release every hour (was once a day at 00:00), starting 1 hour after the install, and installs it; a widget installed with the daily check switches to hourly when it installs this release.
+
 ## 1.8.0 (2026-12-08)
 
 - Windows: the card says "Waiting for the first reading…" until the first reading, the CPU alert says to click the HW pill to see which programs use it, the CPU temperature helper says whether it was installed or removed, and an empty "Show all programs" list says why and clears its filters on double-click.

@@ -3,7 +3,7 @@
 # Checks the build and the exe's own install and uninstall steps against scratch folders, without touching the
 # real Startup folder, registry or helper. Run: powershell -File windows\tests\scripts-test.ps1
 $fails = 0
-# The daily release check (windows\widget-release-update.ps1) never touches the real Task Scheduler or
+# The hourly release check (windows\widget-release-update.ps1) never touches the real Task Scheduler or
 # %LOCALAPPDATA%\Solarity here; each scenario below points it at its own scratch folder.
 $env:SOLARITY_WIDGET_UPDATE_NO_TASK = '1'
 $env:SOLARITY_WIDGET_UPDATE_HOME = Join-Path ([IO.Path]::GetTempPath()) "hwwidget-updates-$PID"
@@ -336,12 +336,12 @@ try {
         -not (Test-Path -LiteralPath (Join-Path $v.LOCALAPPDATA 'Programs\HW Widget\HWWidget.old.exe')) -and
         -not (Test-Path -LiteralPath $oldDirExe) -and (Test-Path -LiteralPath $exe) -and -not (Test-Old $exe)
     CheckRun 'TC-310 installer: exit code 8 shows both warnings and keeps the new version' $ok $out $v
-    # The daily release check: on after every good install (8 included), with this folder's CHANGELOG version.
+    # The hourly release check: on after every good install (8 included), with this folder's CHANGELOG version.
     $cfg = Get-UpdateCfg $v
     $ok = ($script:copyExit -eq 0) -and $cfg -and ($cfg.version -eq $changelogVer) -and ($cfg.repo -eq 'Solarity-AI/system-stats-widget') -and
         ($cfg.asset -eq 'hw-widget-windows.zip') -and ($cfg.installer -eq $installerName) -and ($cfg.outsideVar -eq 'HWW_OUTSIDE') -and
-        (Test-Path -LiteralPath (Join-Path (Get-UpdateDir $v) 'widget-release-update.ps1')) -and ($out -match 'Updates: a daily check at 00:00')
-    CheckRun "installer: a good install exits 0 and turns on the daily release check ($changelogVer)" $ok "exit $($script:copyExit) cfg=$($cfg | ConvertTo-Json -Compress)`n$out" $v
+        (Test-Path -LiteralPath (Join-Path (Get-UpdateDir $v) 'widget-release-update.ps1')) -and ($out -match 'Updates: an hourly check installs')
+    CheckRun "installer: a good install exits 0 and turns on the hourly release check ($changelogVer)" $ok "exit $($script:copyExit) cfg=$($cfg | ConvertTo-Json -Compress)`n$out" $v
     # TC-313: the install saves its own folder, so the widget's Uninstall menu item finds the uninstaller.
     $srcFile = Join-Path $v.LOCALAPPDATA 'HWWidget\install-source.txt'
     $saved = if (Test-Path -LiteralPath $srcFile) { (Get-Content -LiteralPath $srcFile -Raw).Trim() } else { '' }
@@ -511,9 +511,9 @@ try {
     Set-Old (Join-Path $v.LOCALAPPDATA 'Programs\HW Widget\HWWidget.exe')
     $v.HWW_T_TASK = 'stuck'
     $out = Invoke-Copy $copy '' $v
-    CheckRun 'uninstaller: a release check task that stays only warns' (($script:copyExit -eq 0) -and ($out -match 'WARN The daily check for new releases could not be removed') -and
+    CheckRun 'uninstaller: a release check task that stays only warns' (($script:copyExit -eq 0) -and ($out -match 'WARN The hourly check for new releases could not be removed') -and
         ($out -match 'OK   HW Widget removed')) "exit $($script:copyExit)`n$out" $v
-    # An install by the daily check runs from releases\<tag> inside the release check's folder, and the widget's
+    # An install by the hourly check runs from releases\<tag> inside the release check's folder, and the widget's
     # Uninstall item starts the uninstaller there: turning the check off deletes the running file, which must end cleanly.
     $v = New-Scenario 'un-from-updates'
     $upd = Get-UpdateDir $v

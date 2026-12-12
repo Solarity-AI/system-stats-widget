@@ -14,7 +14,7 @@ Open it for details: GPU temperature and memory, disk activity and upload speed.
 
 - Built from source on your machine with the compiler your OS already has.
 - **No admin or root rights**, no background service, no downloads at install time.
-- **No telemetry, and the widget makes no network calls.** The download speed is read from your network adapters' byte counters, not from a speed test. Only the Windows daily release check (see [Install](#windows-10-and-11)) asks github.com for a newer release.
+- **No telemetry, and the widget makes no network calls.** The download speed is read from your network adapters' byte counters, not from a speed test. Only the Windows hourly release check (see [Install](#windows-10-and-11)) asks github.com for a newer release.
 
 ## Quick start
 
@@ -88,7 +88,7 @@ Double-click `Install HW Widget (Windows).cmd`.
 It compiles the widget with the C# compiler built into Windows straight into `%LOCALAPPDATA%\Programs\HW Widget` (no SDK, no downloads, no admin rights). If Windows or an antivirus refuses that folder, it builds into `windows\bin` inside the repository folder instead; then keep that folder where it is, because the Startup shortcut points into it. The widget then runs its self-test, adds a shortcut to your Startup folder, adds the per-user scheduled task `HW Widget watchdog` and starts. Every 5 minutes the watchdog starts the widget again if it stopped, or replaces it if it hung, but never after you chose Exit or turned off Start with Windows; it logs what it did to `watchdog.log` in the data folder.
 Updating is the same: run the installer again. The new build is compiled first, so a failed build leaves the running widget alone, and a build that fails its self-test is replaced by the previous version again.
 
-Updates: the installer adds a daily 00:00 check, the task `HW Widget release update` (it runs at the next start or wake if the PC was off). It installs the newest GitHub release only when it is newer than yours and its SHA-256 checksum matches; it never installs an older version. Its log is `%LOCALAPPDATA%\Solarity\widget-updates\hw-widget\update.log`. Turn it off with `powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Solarity\widget-updates\hw-widget\widget-release-update.ps1" -Unregister -Widget "HW Widget"`; running the installer again turns it back on.
+Updates: the installer adds an hourly check, the task `HW Widget release update`, starting 1 hour after the install (a check missed while the PC was off or asleep runs when it is back). It installs the newest GitHub release only when it is newer than yours and its SHA-256 checksum matches; it never installs an older version. Its log is `%LOCALAPPDATA%\Solarity\widget-updates\hw-widget\update.log`. Turn it off with `powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Solarity\widget-updates\hw-widget\widget-release-update.ps1" -Unregister -Widget "HW Widget"`; running the installer again turns it back on.
 
 Started from a terminal inside a Store app (for example the Claude desktop app), the installer would only reach that app's private copy of your user folders, so the widget would vanish when the app closes and never start at sign-in. The installer notices this and runs the install through a one-time Task Scheduler task instead, then deletes the task. `--check-sandbox` only reports which case applies.
 
@@ -148,7 +148,7 @@ Settings are saved in `~/Library/Application Support/HW Widget/settings.json`.
 
 ## Uninstall
 
-Each command removes the widget, its startup entry and its settings (on Windows also the daily release check). Run it from the repository folder.
+Each command removes the widget, its startup entry and its settings (on Windows also the hourly release check). Run it from the repository folder.
 
 | Platform | Command |
 | --- | --- |
@@ -173,8 +173,8 @@ Each command removes the widget, its startup entry and its settings (on Windows 
 | --- | --- | --- |
 | Any | `sh tools/verify.sh` (`windows-core`, `windows`, `linux`, `macos-core`, `macos` or `privacy` for 1 platform) | Every check this machine can run, 1 PASS, FAIL or SKIP line per platform; `windows-core` is the 30 s loop for a change in `windows/src` |
 | Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 244 sensor, helper, click-toggle, install, layout, outside-click, strip-order, card-size, formatting, busiest-process, connection, hottest-sensor, full-screen, contrast, accessibility, alert, snooze, watchdog, every-taskbar, history chart, program list, settings reload, menu and exe-details checks |
-| Windows | `windows\tests\scripts-test.ps1` | 73 build, install, uninstall and release-zip checks (folder names with brackets, spaces, parentheses, `&`, `^`, `%41`, `!` and non-ASCII letters; a fresh self-test report; the Startup shortcut; rollback of a build that fails its self-test or exits with any other code; the Task Scheduler install; the uninstaller's cleanup when the widget can't remove itself; the installers' exit codes; the daily release check turned on only after a good install and off by the uninstaller; the release zip and its checksum) |
-| Windows | `windows\tests\widget-release-update-test.ps1` | 19 checks of the daily release check against a fake release on disk: register, up to date, install a newer release, refuse a bad or missing checksum, never downgrade, a failed installer, an installer that leaves a program running, unregister |
+| Windows | `windows\tests\scripts-test.ps1` | 73 build, install, uninstall and release-zip checks (folder names with brackets, spaces, parentheses, `&`, `^`, `%41`, `!` and non-ASCII letters; a fresh self-test report; the Startup shortcut; rollback of a build that fails its self-test or exits with any other code; the Task Scheduler install; the uninstaller's cleanup when the widget can't remove itself; the installers' exit codes; the hourly release check turned on only after a good install and off by the uninstaller; the release zip and its checksum) |
+| Windows | `windows\tests\widget-release-update-test.ps1` | 28 checks of the hourly release check against a fake release on disk: register, the hourly task it builds, up to date, install a newer release, refuse a bad or missing checksum, never downgrade, a failed installer, an installer that leaves a program running, unregister |
 | Windows | `powershell -File tools\package.ps1` | Builds the release download in `dist\`: `hw-widget-windows.zip`, `SHA256SUMS.txt` and `release-notes.md`; fails when `AppInfo.Version`, the newest CHANGELOG version and the tag differ |
 | Windows | `windows\bin\HWWidget.exe --render <dir> [<w>x<h>]` / `--probe <secs> <csv>` / `--cost <secs> <report> [card <w> <h> <scale>]` | PNG renders of every state, or of the details card at 100% and 150% for a w×h DIP screen (monitor and work area alike) / live sensor log / the widget's own CPU use while sampling |
 | Linux | `sh linux/tests/run-docker.sh` | 141 parser, sensor-tree, nvidia-smi, clock, contrast, model and menu checks, 15 GNOME 42 module checks and 17 install and uninstall checks, in Docker on Debian trixie (GNOME 45+) and Ubuntu 22.04 (GNOME 42), plus PNG renders in `linux/tests/out` |

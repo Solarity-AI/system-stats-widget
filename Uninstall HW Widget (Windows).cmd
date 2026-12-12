@@ -1,7 +1,7 @@
 @echo off
 rem SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
 rem SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
-rem Removes HW Widget: its Startup shortcut (and the Run value older versions used), its settings, its daily release
+rem Removes HW Widget: its Startup shortcut (and the Run value older versions used), its settings, its hourly release
 rem check (PowerShell for that step only) and, with 1 admin prompt, the optional CPU temperature helper.
 rem Exit code 0 = removed, 5 = removed but the CPU temperature helper is still installed.
 setlocal
@@ -42,7 +42,7 @@ goto end
 :helperleft
 echo WARN HW Widget removed, but the CPU temperature helper is still installed. Run this again and click Yes on the admin prompt.
 :end
-rem The daily release check goes too: its task "HW Widget release update" and its folder. An install by that check runs
+rem The hourly release check goes too: its task "HW Widget release update" and its folder. An install by that check runs
 rem from a folder inside its own, and the widget's Uninstall item runs this file from there, so turning it off can delete
 rem this very file. cmd reads a batch file line by line: everything from here on is 1 block, read before it runs, and
 rem (goto) ends the file without reading it again while the exit code still reaches the caller.
@@ -55,7 +55,7 @@ cd /d "%TEMP%" >nul 2>&1
 (
     if exist "%UPD%" "%PSEXE%" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%UPD%" -Unregister -Widget "HW Widget" >nul 2>&1
     schtasks /Query /TN "%UPDTASK%" >nul 2>&1 && schtasks /Delete /TN "%UPDTASK%" /F >nul 2>&1
-    schtasks /Query /TN "%UPDTASK%" >nul 2>&1 && echo WARN The daily check for new releases could not be removed: delete the task "%UPDTASK%" in Task Scheduler.
+    schtasks /Query /TN "%UPDTASK%" >nul 2>&1 && echo WARN The hourly check for new releases could not be removed: delete the task "%UPDTASK%" in Task Scheduler.
     pause
     (goto) 2>nul & exit /b %RC%
 )

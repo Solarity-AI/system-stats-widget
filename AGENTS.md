@@ -11,7 +11,7 @@ it in the background.
 
 HW Widget: a small hardware pill (temperature, CPU, memory, GPU or disk, download speed) for the Windows taskbar, the GNOME
 top bar and the macOS menu bar. Built from source on the user's machine; no admin rights, no telemetry, and the widget makes no
-network calls (only the Windows daily release check asks GitHub for a newer release).
+network calls (only the Windows hourly release check asks GitHub for a newer release).
 
 ## Commands
 
@@ -54,7 +54,7 @@ when `docker info` doesn't answer within 15 s.
   pill's cells are `Render.cs` / `model.js` / `Core.swift`; drawing is `Render.cs` / `render.js` / `App.swift`. A change to
   one usually needs its 2 counterparts, a check in each port, and the check counts in README's "Develop and test" table.
 - Root `Install HW Widget (Windows).cmd` and `Uninstall HW Widget (Windows).cmd`: tested by `windows/tests/scripts-test.ps1`.
-- `windows/widget-release-update.ps1`: the daily release check (the installer runs `-Register` after a good install, the
+- `windows/widget-release-update.ps1`: the hourly release check (the installer runs `-Register` after a good install, the
   uninstaller `-Unregister`), tested by `windows/tests/widget-release-update-test.ps1`. It is the same file in every Solarity
   widget repo: never change only this copy.
 
