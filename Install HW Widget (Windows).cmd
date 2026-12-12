@@ -4,7 +4,7 @@ rem SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 rem Installs HW Widget for the current user: compiles it into %LOCALAPPDATA%\Programs\HW Widget, then the widget
 rem itself runs its self-test, adds a shortcut to your Startup folder and starts. No admin, no downloads.
 rem If Windows or an antivirus refuses that folder, it builds into windows\bin inside this folder instead.
-rem After a good install it turns on the daily 00:00 release check (windows\widget-release-update.ps1, the only
+rem After a good install it turns on the hourly release check (windows\widget-release-update.ps1, the only
 rem PowerShell step): it installs a newer GitHub release when there is one.
 rem Add --cpu-temp to also install the CPU temperature helper (1 admin prompt).
 rem --check-sandbox only reports whether this window runs inside an app's private file copy (exit 0 = it does).
@@ -74,7 +74,7 @@ rem The widget's Uninstall menu item finds this folder's uninstaller through thi
 if not exist "%LOCALAPPDATA%\HWWidget" mkdir "%LOCALAPPDATA%\HWWidget" >nul 2>&1
 >"%LOCALAPPDATA%\HWWidget\install-source.txt" <nul set /p "=%~dp0"
 set "XC=0"
-rem The daily release check: it records this folder's version and adds the task "HW Widget release update". It runs
+rem The hourly release check: it records this folder's version and adds the task "HW Widget release update". It runs
 rem here, never in the window inside an app (that one only starts this install through Task Scheduler). A failure
 rem only warns: the widget is installed either way.
 set "UPD=%~dp0windows\widget-release-update.ps1"
@@ -125,8 +125,8 @@ echo WARN CPU temperature helper not installed: the admin prompt was declined or
 echo      To try again, right-click the pill and choose Enable CPU temperature (admin).
 goto done
 :done
-if defined UPDOK echo      Updates: a daily check at 00:00 installs new releases (task "HW Widget release update").
-if not defined UPDOK echo WARN The daily check for new releases could not be turned on. The widget works without it; run this again to retry.
+if defined UPDOK echo      Updates: an hourly check installs new releases (task "HW Widget release update").
+if not defined UPDOK echo WARN The hourly check for new releases could not be turned on. The widget works without it; run this again to retry.
 goto end
 :buildfail
 del "%NEW%" >nul 2>&1

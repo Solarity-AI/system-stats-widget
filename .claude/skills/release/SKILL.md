@@ -41,4 +41,4 @@ a new feature bumps the minor version (1.5.0 → 1.6.0), fixes only bump the pat
 3. Watch the Release workflow (`gh run list --workflow release.yml --limit 1`), then check the release has
    `hw-widget-windows.zip` and `SHA256SUMS.txt`: `gh release view v<new>`.
 
-Installed Windows widgets pick the new release up through their daily release check (`windows/widget-release-update.ps1`).
+Installed Windows widgets pick the new release up through their hourly release check (`windows/widget-release-update.ps1`).
