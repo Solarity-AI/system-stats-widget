@@ -64,3 +64,15 @@ else
   esac
   echo "${yellow}⚠ Log out and back in once: the pill then starts by itself.${off}"
 fi
+
+# The hourly release check (widget-release-update.sh at the repo root, the same file in every Solarity widget repo):
+# a newer GitHub release installs by itself. Only a good install gets here, and a failure never fails the install.
+updater="$here/../widget-release-update.sh"
+upd_dir="${SOLARITY_WIDGET_UPDATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/solarity/widget-updates}/hw-widget"
+if [ ! -f "$updater" ]; then
+  echo "${yellow}⚠ The hourly release check is off: widget-release-update.sh is missing next to linux/. HW Widget works; run this installer again to update it.${off}"
+elif reg=$(sh "$updater" --register --widget "HW Widget" --repo Solarity-AI/system-stats-widget --installer linux/install.sh --source-dir "$(cd "$here/.." && pwd)" 2>&1); then
+  echo "${green}✅ Hourly release check is on: a newer release installs by itself. Log: $upd_dir/update.log${off}"
+else
+  echo "${yellow}⚠ The hourly release check could not be turned on: $(printf '%s' "$reg" | tail -n 1). HW Widget works; run this installer again to update it.${off}"
+fi

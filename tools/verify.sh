@@ -6,10 +6,12 @@
 #   privacy       tools/privacy-check.sh: no tokens, user folders or private names in tracked files (runs anywhere)
 #   windows       windows/tests/run.ps1: build, --selftest, widget-release-update-test.ps1, scripts-test.ps1 (needs Windows)
 #   windows-core  windows/tests/run.ps1 -SkipScripts: build and --selftest only, the fast loop for windows/src (needs Windows)
-#   linux         linux/tests/run-docker.sh: GNOME extension tests in Docker
-#   macos-core    macos/tests/build-test.sh (macos/build.sh's target, fake tools), then macos/tests/run-docker.sh:
-#                 the shared Swift core's self-test in Docker
-#   macos         macos/build.sh, then the app's --self-test and a 6 s live probe (needs a Mac)
+#   linux         linux/tests/run-docker.sh: GNOME extension and install tests, then the release updater's test, in Docker
+#   macos-core    macos/tests/build-test.sh (macos/build.sh's target, fake tools), the macOS install tests, then
+#                 macos/tests/run-docker.sh: the shared Swift core's self-test in Docker
+#   macos         the macOS install tests, then macos/build.sh, the app's --self-test and a 6 s live probe (needs a Mac)
+# The macOS install tests: macos/tests/install-test.sh (install.sh and uninstall.sh with fake tools) and
+# linux/tests/widget-release-update-test.sh on the root widget-release-update.sh (the hourly release check, any OS).
 # Prints PASS, FAIL or SKIP per platform and exits non-zero when any check fails.
 # The passing checks' own "PASS <name>" lines are counted, not printed (a Windows run has about 330 of them), so the
 # output shows only failures, warnings and totals; VERIFY_VERBOSE=1 prints every line.
@@ -41,17 +43,20 @@ if [ $# -eq 0 ]; then
   if [ "$os" = Darwin ]; then set -- "$@" macos; else echo "SKIP macos (needs a Mac)"; fi
   if has_docker; then set -- "$@" linux macos-core; else echo "SKIP linux, macos-core ($no_docker)"; fi
 fi
+macos_install_tests() {
+  sh macos/tests/install-test.sh && sh linux/tests/widget-release-update-test.sh widget-release-update.sh
+}
 run_platform() {
   case "$1" in
     privacy) sh tools/privacy-check.sh ;;
     windows) powershell -NoProfile -ExecutionPolicy Bypass -File windows/tests/run.ps1 ;;
     windows-core) powershell -NoProfile -ExecutionPolicy Bypass -File windows/tests/run.ps1 -SkipScripts ;;
     linux) if has_docker; then sh linux/tests/run-docker.sh; else echo "$no_docker"; false; fi ;;
-    macos-core) sh macos/tests/build-test.sh || return 1
+    macos-core) sh macos/tests/build-test.sh && macos_install_tests || return 1
       if has_docker; then sh macos/tests/run-docker.sh; else echo "$no_docker"; false; fi ;;
     macos)
       bin="macos/build/HW Widget.app/Contents/MacOS/HWWidget"
-      ./macos/build.sh && "$bin" --self-test && "$bin" --probe 6 ;;
+      macos_install_tests && ./macos/build.sh && "$bin" --self-test && "$bin" --probe 6 ;;
     *) echo "unknown platform: $1"; false ;;
   esac
 }
