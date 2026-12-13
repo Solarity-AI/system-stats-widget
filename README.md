@@ -8,6 +8,10 @@
 [![License: Solarity AI Use License](https://img.shields.io/badge/license-Solarity%20AI%20Use-blue.svg)](LICENSE)
 ![Windows | GNOME | macOS](https://img.shields.io/badge/platforms-Windows%20%7C%20GNOME%20%7C%20macOS-555)
 
+<!-- solarity-loc:start -->
+![~11k lines of code](.github/badges/lines-of-code.svg)
+<!-- solarity-loc:end -->
+
 A small, colorful hardware pill for the Windows taskbar, the GNOME top bar and the macOS menu bar.
 It shows the **temperature**, the 3 metrics that matter most (**CPU**, **memory** and **GPU**, or disk when there is no GPU) and your live **download speed**.
 Open it for details: GPU temperature and memory, disk activity and upload speed.
