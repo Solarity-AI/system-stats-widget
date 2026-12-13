@@ -11,7 +11,7 @@ it in the background.
 
 HW Widget: a small hardware pill (temperature, CPU, memory, GPU or disk, download speed) for the Windows taskbar, the GNOME
 top bar and the macOS menu bar. Built from source on the user's machine; no admin rights, no telemetry, and the widget makes no
-network calls (only the Windows hourly release check asks GitHub for a newer release).
+network calls (only the hourly release check asks GitHub for a newer release).
 
 ## Commands
 
@@ -27,10 +27,12 @@ when `docker info` doesn't answer within 15 s.
   registry). Run it for a change to the installers or `windows/*.cmd`/`*.ps1`.
 - Both Windows runs fail when a suite's number of checks differs from its row in README's "Develop and test" table: a new
   check updates that count in the same change.
-- `sh tools/verify.sh linux`: `linux/tests/run-docker.sh`, the GNOME extension tests in Docker (Debian trixie and Ubuntu 22.04).
-- `sh tools/verify.sh macos-core`: `macos/tests/build-test.sh` (any OS, about 5 s), then `macos/tests/run-docker.sh`, the
-  shared Swift core's self-test in Docker.
-- `sh tools/verify.sh macos`: `macos/build.sh`, then the app's `--self-test` and `--probe 6`. Needs a Mac.
+- `sh tools/verify.sh linux`: `linux/tests/run-docker.sh`, the GNOME extension and install tests, then
+  `linux/tests/widget-release-update-test.sh` on the root `widget-release-update.sh`, in Docker (Debian trixie and Ubuntu 22.04).
+- `sh tools/verify.sh macos-core`: `macos/tests/build-test.sh` (any OS, about 5 s), the macOS install tests, then
+  `macos/tests/run-docker.sh`, the shared Swift core's self-test in Docker. The macOS install tests (any OS, about 1 min in Git Bash) are
+  `macos/tests/install-test.sh` and `linux/tests/widget-release-update-test.sh widget-release-update.sh`.
+- `sh tools/verify.sh macos`: the macOS install tests, then `macos/build.sh`, the app's `--self-test` and `--probe 6`. Needs a Mac.
 - After a build, `windows/bin/HWWidget.exe --selftest <report.txt>` and `windows/bin/HWWidget.exe --render <dir>` (PNG
   renders of every state); on a Mac `"macos/build/HW Widget.app/Contents/MacOS/HWWidget" --render <dir>`. Always pass the
   file or folder: without it the exe starts the real widget.
@@ -44,10 +46,11 @@ when `docker info` doesn't answer within 15 s.
   `TestHover.cs` and `TestWave3.cs`). It is C# 5 only, built by
   the in-box .NET Framework `csc.exe` through `windows/build.cmd`: no `?.`, `$"..."`, `nameof` or expression-bodied members.
 - `linux/gnome-extension/hwwidget@solarity.ai/`: the GNOME extension (`sensors.js`, `model.js`, `render.js`).
-- `linux/tests/run.js`: the GNOME extension's checks; `linux/tests/install-test.sh` tests the install scripts;
+- `linux/tests/run.js`: the GNOME extension's checks; `linux/tests/install-test.sh` tests the install and uninstall scripts;
   `linux/legacy/convert.js` converts the extension for GNOME 42–44, tested by `linux/tests/legacy-test.js`.
 - `macos/Sources/`: the macOS app (`Sampler.swift` reads sensors, `App.swift` draws, `Core.swift` is the shared logic and its
-  self-test checks, which `macos/tests/main.swift` runs in Docker); `macos/tests/build-test.sh` checks `macos/build.sh`.
+  self-test checks, which `macos/tests/main.swift` runs in Docker); `macos/tests/build-test.sh` checks `macos/build.sh`,
+  `macos/tests/install-test.sh` checks `macos/install.sh` and `macos/uninstall.sh` with fake tools.
 - `site/`: the GitHub Pages site, published by `.github/workflows/pages.yml` on every push to main that changes it.
   `docs/images/`: the README's pictures. `DESIGN.md`: the pill's and card's design rules.
 - The same behaviour exists in all 3 ports: sampling is `Sampler.cs` / `sensors.js` / `Sampler.swift`; formatting and the
@@ -57,6 +60,12 @@ when `docker info` doesn't answer within 15 s.
 - `windows/widget-release-update.ps1`: the hourly release check (the installer runs `-Register` after a good install, the
   uninstaller `-Unregister`), tested by `windows/tests/widget-release-update-test.ps1`. It is the same file in every Solarity
   widget repo: never change only this copy.
+- `widget-release-update.sh` (repo root): the same hourly release check for Linux and macOS (a systemd user timer or a
+  crontab line, or a LaunchAgent). `linux/install.sh` and `macos/install.sh` run `--register` after a good install (a
+  failure is only a warning), the uninstall scripts `--unregister`; a newer release's source archive is unpacked and its
+  installer runs. Tested by `linux/tests/widget-release-update-test.sh` (33 checks). Both files are the same in every
+  Solarity widget repo: never change only these copies. Tests set `SOLARITY_WIDGET_UPDATE_NO_TASK=1` and
+  `SOLARITY_WIDGET_UPDATE_HOME` so no real schedule or state folder is touched.
 
 ## Changelog
 

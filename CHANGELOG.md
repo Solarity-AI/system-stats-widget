@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.10.0 (2026-12-12)
+
+- Linux and macOS: the installer now turns on an hourly check for a newer GitHub release, which installs by itself (log: `update.log` in `~/.local/state/solarity/widget-updates/hw-widget` or `~/Library/Application Support/Solarity/widget-updates/hw-widget`; the uninstaller turns it off); a copy installed before 1.10.0 gets it after its installer runs once more.
+
 ## 1.9.0 (2026-12-11)
 
 - Windows: the widget now checks GitHub for a newer release every hour (was once a day at 00:00), starting 1 hour after the install, and installs it; a widget installed with the daily check switches to hourly when it installs this release.

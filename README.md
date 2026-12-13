@@ -14,7 +14,7 @@ Open it for details: GPU temperature and memory, disk activity and upload speed.
 
 - Built from source on your machine with the compiler your OS already has.
 - **No admin or root rights**, no background service, no downloads at install time.
-- **No telemetry, and the widget makes no network calls.** The download speed is read from your network adapters' byte counters, not from a speed test. Only the Windows hourly release check (see [Install](#windows-10-and-11)) asks github.com for a newer release.
+- **No telemetry, and the widget makes no network calls.** The download speed is read from your network adapters' byte counters, not from a speed test. Only the hourly release check (see [Install](#install)) asks github.com for a newer release.
 
 ## Quick start
 
@@ -126,6 +126,8 @@ sh linux/install.sh
 ```
 
 Log out and back in once if the script asks you to.
+
+Updates: the installer adds an hourly check, the systemd user timer `solarity-hw-widget-release-update.timer` (a crontab line where there is no systemd user session), at the minute of the install; with systemd, a check missed while the PC was off runs at the next start. It installs the newest GitHub release only when it is newer than yours, by running that release's `linux/install.sh`, which keeps your settings; it never installs an older version. Its log is `~/.local/state/solarity/widget-updates/hw-widget/update.log`. Turn it off with `sh linux/uninstall.sh`, or keep the widget and run `sh ~/.local/state/solarity/widget-updates/hw-widget/widget-release-update.sh --unregister --widget "HW Widget"`; running the installer again turns it back on. A copy installed before 1.10.0 gets the hourly check after you run its installer once more.
 On GNOME 42–44 (for example Ubuntu 22.04) the script converts the extension to GNOME's older module format with `linux/legacy/convert.js`; it needs nothing extra.
 On a GNOME newer than 49 the script stops with a clear message, since GNOME Shell refuses an extension that doesn't list its version.
 
@@ -141,6 +143,8 @@ Settings are saved in `~/.config/hwwidget/settings.json`.
 
 It needs the Command Line Tools (`xcode-select --install`), builds `HW Widget.app` into `~/Applications`, starts it and adds it to login items.
 
+Updates: the installer adds an hourly check, the LaunchAgent `ai.solarity.hw-widget.release-update`, at the minute of the install (a check missed during sleep runs on wake). It installs the newest GitHub release only when it is newer than yours, by running that release's `macos/install.sh` (so it needs the Command Line Tools too), which keeps your settings; it never installs an older version. Its log is `~/Library/Application Support/Solarity/widget-updates/hw-widget/update.log`. Turn it off with `./macos/uninstall.sh`, or keep the app and run `sh "$HOME/Library/Application Support/Solarity/widget-updates/hw-widget/widget-release-update.sh" --unregister --widget "HW Widget"`; running the installer again turns it back on. A copy installed before 1.10.0 gets the hourly check after you run its installer once more.
+
 If the menu bar is too full for the whole pill (on a notched MacBook, the room right of the notch), the pill drops cells from the right (download, GPU, RAM, then CPU) instead of being moved into macOS's hidden menu bar items, and grows back when room opens up. The details card always shows every metric.
 
 Sensors: Mach host statistics (CPU, memory), IOKit (GPU load and memory, disk activity per drive), the Apple Silicon thermal sensors or the Intel SMC for temperatures, and macOS's thermal state as a fallback.
@@ -148,7 +152,7 @@ Settings are saved in `~/Library/Application Support/HW Widget/settings.json`.
 
 ## Uninstall
 
-Each command removes the widget, its startup entry and its settings (on Windows also the hourly release check). Run it from the repository folder.
+Each command removes the widget, its startup entry, its settings and the hourly release check. Run it from the repository folder.
 
 | Platform | Command |
 | --- | --- |
@@ -177,8 +181,10 @@ Each command removes the widget, its startup entry and its settings (on Windows 
 | Windows | `windows\tests\widget-release-update-test.ps1` | 28 checks of the hourly release check against a fake release on disk: register, the hourly task it builds, up to date, install a newer release, refuse a bad or missing checksum, never downgrade, a failed installer, an installer that leaves a program running, unregister |
 | Windows | `powershell -File tools\package.ps1` | Builds the release download in `dist\`: `hw-widget-windows.zip`, `SHA256SUMS.txt` and `release-notes.md`; fails when `AppInfo.Version`, the newest CHANGELOG version and the tag differ |
 | Windows | `windows\bin\HWWidget.exe --render <dir> [<w>x<h>]` / `--probe <secs> <csv>` / `--cost <secs> <report> [card <w> <h> <scale>]` | PNG renders of every state, or of the details card at 100% and 150% for a w×h DIP screen (monitor and work area alike) / live sensor log / the widget's own CPU use while sampling |
-| Linux | `sh linux/tests/run-docker.sh` | 141 parser, sensor-tree, nvidia-smi, clock, contrast, model and menu checks, 15 GNOME 42 module checks and 17 install and uninstall checks, in Docker on Debian trixie (GNOME 45+) and Ubuntu 22.04 (GNOME 42), plus PNG renders in `linux/tests/out` |
+| Linux | `sh linux/tests/run-docker.sh` | 141 parser, sensor-tree, nvidia-smi, clock, contrast, model and menu checks, 15 GNOME 42 module checks and 25 install and uninstall checks (the hourly release check on after a good install, off after the uninstall, a failed registration only a warning), then the 33 checks of `linux/tests/widget-release-update-test.sh`, in Docker on Debian trixie (GNOME 45+) and Ubuntu 22.04 (GNOME 42), plus PNG renders in `linux/tests/out` |
 | macOS | `sh macos/tests/run-docker.sh` | 76 model, parser, settings, contrast, menu and menu-bar fit checks of the shared core, on Linux in Docker |
+| Linux, macOS | `sh linux/tests/widget-release-update-test.sh widget-release-update.sh` | 33 checks of the hourly release check (`widget-release-update.sh`, the same file in every Solarity widget repo) against a fake release on disk, on any OS: register, the systemd timer and LaunchAgent it writes, up to date, install a newer release, never downgrade, a failed installer, the run lock, unregister |
+| macOS | `sh macos/tests/install-test.sh` | 11 checks of `macos/install.sh` and `macos/uninstall.sh` with fake tools, on any OS: the hourly release check on after a good install, off after the uninstall, a failed registration only a warning |
 | macOS | `sh macos/tests/build-test.sh` | 4 checks that `macos/build.sh` compiles for the Mac's own chip (Apple silicon, also from a Rosetta shell, or Intel), with fake build tools, on any OS |
 | macOS | `HWWidget --self-test`, `--probe 10`, `--render <dir>` | The same checks, a live sensor log and PNG renders, on a Mac |
 

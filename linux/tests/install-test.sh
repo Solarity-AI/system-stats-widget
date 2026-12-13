@@ -1,7 +1,8 @@
 #!/usr/bin/env sh
 # SPDX-FileCopyrightText: 2026 Solarity AI LLC <https://solarityai.com>
 # SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
-# Runs linux/install.sh against fake gnome-shell, gnome-extensions and gsettings in a temporary home.
+# Runs linux/install.sh against fake gnome-shell, gnome-extensions and gsettings in a temporary home. The hourly release
+# check registers into a temporary state folder and never touches systemd or the crontab (SOLARITY_WIDGET_UPDATE_NO_TASK).
 set -u
 here=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d); fails=0
@@ -15,11 +16,22 @@ fake() {   # fake <state> <enable exit code> <gnome-shell version>
 }
 run() { HOME=$tmp XDG_DATA_HOME=$tmp/share PATH="$tmp/bin:$PATH" sh "$here/install.sh" 2>&1; }
 ext=$tmp/share/gnome-shell/extensions/hwwidget@solarity.ai
+export SOLARITY_WIDGET_UPDATE_NO_TASK=1 SOLARITY_WIDGET_UPDATE_HOME="$tmp/updates"
+upd=$tmp/updates/hw-widget
+want=$(sed -n 's/^## \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' "$here/../CHANGELOG.md" | head -n 1)
 
 fake INITIALIZED 0 46.2
 out=$(run)
 check "first install says Enabled" "$out" "Enabled"
 check "GNOME 46 gets the ES-module source" "$(cat "$ext/extension.js")" "^import GLib from"
+# The hourly release check: on after a good install, with the repo's CHANGELOG version; a failure is only a warning.
+check "a good install turns on the hourly release check" "$out" "Hourly release check is on"
+check "the release check records the CHANGELOG version $want" "$(cat "$upd/config" 2>/dev/null)" "^version=$want$"
+check "the release check reinstalls with linux/install.sh" "$(cat "$upd/config" 2>/dev/null)" "^installer=linux/install.sh$"
+: > "$tmp/not-a-folder"
+out=$(export SOLARITY_WIDGET_UPDATE_HOME="$tmp/not-a-folder/updates"; run); rc=$?
+check "a failing release check registration is a warning" "$out" "⚠ The hourly release check could not be turned on"
+check "a failing release check registration never fails the install" "$rc" "^0$"
 fake ACTIVE 0 46.2
 out=$(run)
 check "reinstall while active asks for a log-out" "$out" "Log out and back in to load the new version"
@@ -37,8 +49,10 @@ out=$(run)
 check "the enabled list keeps other extensions" "$(cat "$tmp/gsettings.txt")" "\['ding@rastersoft.com', 'hwwidget@solarity.ai'\]"
 check "it says to log out once" "$out" "Log out and back in once"
 fake "" 1 41.0
+rm -rf "$tmp/updates"
 out=$(run)
 check "GNOME 41 is refused" "$out" "too old"
+check "a refused install turns on no release check" "$([ -e "$upd/config" ] && echo registered || echo none)" "^none$"
 
 # TC-124: GNOME refuses an extension whose metadata doesn't list its version; don't claim success there.
 fake "" 0 50.1
@@ -67,6 +81,14 @@ echo "['ding@rastersoft.com', 'hwwidget@solarity.ai']" > "$tmp/gsettings.txt"
 HOME=$tmp XDG_DATA_HOME=$tmp/share PATH="$tmp/bin:$PATH" sh "$here/uninstall.sh" >/dev/null 2>&1
 check "TC-143 uninstall keeps other extensions only" "$(cat "$tmp/gsettings.txt")" "^\['ding@rastersoft.com'\]$"
 check "TC-143 uninstall removes the extension folder" "$([ -d "$ext" ] && echo kept || echo gone)" "gone"
+check "uninstall turns the hourly release check off" "$([ -d "$upd" ] && echo kept || echo gone)" "gone"
+# An uninstall script without the repo's updater next to it uses the copy in the state folder.
+fake INITIALIZED 0 46.2
+run >/dev/null
+mkdir -p "$tmp/alone/linux"; cp "$here/uninstall.sh" "$tmp/alone/linux/uninstall.sh"
+had=$([ -f "$upd/widget-release-update.sh" ] && echo yes || echo no)
+HOME=$tmp XDG_DATA_HOME=$tmp/share PATH="$tmp/bin:$PATH" sh "$tmp/alone/linux/uninstall.sh" >/dev/null 2>&1
+check "uninstall without the repo's updater uses the state folder's copy" "$had $([ -d "$upd" ] && echo kept || echo gone)" "^yes gone$"
 
 rm -rf "$tmp"
 echo "$fails failed"
