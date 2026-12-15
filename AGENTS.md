@@ -82,6 +82,7 @@ when `docker info` doesn't answer within 15 s.
 - Do not run the installers or uninstallers (`*.cmd` at the root, `linux/install.sh`, `macos/install.sh`, the uninstall
   scripts): they install into the user's session.
 - No new dependencies and no network calls in the widget.
+- Data pages: a page whose list or table can grow past about 20 items ships with every data operation that fits its data: search, filters, sorting, grouping, paging or "show more", a count ("12 of 340"), bulk actions and filter state kept in the address; check this whenever such a page is built or changed.
 
 ## Shipping
 
