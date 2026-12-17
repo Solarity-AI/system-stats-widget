@@ -1,12 +1,12 @@
 ---
 name: release
-description: Prepare and publish a new HW Widget version (bump the version in every port, date the CHANGELOG, tag). Use when asked to release, cut, tag or bump the version.
+description: Prepare and publish a new HW Widget version (bump the version in every port, date the CHANGELOG, merge to publish). Use when asked to release, cut, tag or bump the version.
 ---
 
 # Release a new HW Widget version
 
-A release is 1 pull request that bumps the version, then a tag on the merged commit. The tag starts
-`.github/workflows/release.yml`, which runs `sh tools/verify.sh windows`, builds the download with `tools/package.ps1`
+A release is 1 pull request that bumps the version. Merging it starts `.github/workflows/release.yml` on main, which
+runs `sh tools/verify.sh windows`, builds the download with `tools/package.ps1`, creates the `v<new>` tag
 and publishes the GitHub release with the CHANGELOG section as its notes. Never run `gh release create` yourself.
 
 ## 1. Pick the version
@@ -37,7 +37,7 @@ a new feature bumps the minor version (1.5.0 → 1.6.0), fixes only bump the pat
 ## 4. Ship
 
 1. The pull request under AGENTS.md's Shipping rules (`feat: release <new> (#<issue>)`), squash merged once CI is green.
-2. Then tag the merged commit and push only the tag: `git fetch origin && git tag v<new> origin/main && git push origin v<new>`.
+2. Do not push a `v<new>` tag: the merge's Release run creates it, and a 2nd run would race it (TC-546, #546).
 3. Watch the Release workflow (`gh run list --workflow release.yml --limit 1`), then check the release has
    `hw-widget-windows.zip` and `SHA256SUMS.txt`: `gh release view v<new>`.
 

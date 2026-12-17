@@ -72,7 +72,7 @@ when `docker info` doesn't answer within 15 s.
 - Every user-visible change adds 1 line under `## Unreleased` in `CHANGELOG.md` (plain words, 1 line per change). A release
   turns that heading into `## <version> (<date>)`, matching the GitHub release.
 - The Windows version is `AppInfo.Version` in `windows/src/Install.cs` (shown in the menu's About item): bump it with a release.
-- A release follows `.claude/skills/release/SKILL.md`: the version lives in 6 places, and a pushed `v<version>` tag publishes it.
+- A release follows `.claude/skills/release/SKILL.md`: the version lives in 6 places, and merging the version bump publishes it (never push the tag yourself).
 
 ## Rules
 
