@@ -9,6 +9,16 @@ $env:SOLARITY_WIDGET_UPDATE_NO_TASK = '1'
 $env:SOLARITY_WIDGET_UPDATE_HOME = Join-Path ([IO.Path]::GetTempPath()) "hwwidget-updates-$PID"
 function Check([string]$name, [bool]$ok) { if ($ok) { Write-Host "PASS $name" } else { Write-Host "FAIL $name"; $script:fails++ } }
 $win = Split-Path $PSScriptRoot
+$repoRoot = Split-Path $win
+# TC-546: merging a version bump publishes it (release.yml on push to main), so the release skill must not also push the
+# vX.Y.Z tag, and a main run and a tag run must share 1 concurrency group: otherwise 2 Release runs race and the 2nd fails
+# at "gh release create" with "a release with the same tag name already exists" (issue #546).
+$relSkill = [IO.File]::ReadAllText((Join-Path $repoRoot '.claude\skills\release\SKILL.md'))
+Check 'TC-546 release skill does not push a vX.Y.Z tag after the merge' ($relSkill -notmatch 'git push origin v')
+$relYml = [IO.File]::ReadAllText((Join-Path $repoRoot '.github\workflows\release.yml'))
+$relGroup = [regex]::Match($relYml, '(?m)^concurrency:\s*\r?\n\s+group:\s*(.+?)\s*$').Groups[1].Value
+Check "TC-546 release.yml has 1 concurrency group for main and tags ('$relGroup')" (($relGroup.Length -gt 0) -and ($relGroup -notmatch 'github\.(ref|ref_name|sha|run_id)'))
+Check 'TC-546 release.yml publish step accepts a release another run already made' ($relYml -match '(?s)gh release create .*?gh release view \$tag')
 # TC-145 and the normal unzip name: the build works from folders with brackets, spaces, parentheses and &.
 # QA-17: an & with no space next to it needs quotes of its own on the way to cmd.
 foreach ($name in @("hwwidget-[1]-$PID", "hw widget-main (1) & co-$PID", "hwwidget&co-$PID")) {
