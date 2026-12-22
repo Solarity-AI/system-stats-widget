@@ -19,6 +19,7 @@ $relYml = [IO.File]::ReadAllText((Join-Path $repoRoot '.github\workflows\release
 $relGroup = [regex]::Match($relYml, '(?m)^concurrency:\s*\r?\n\s+group:\s*(.+?)\s*$').Groups[1].Value
 Check "TC-546 release.yml has 1 concurrency group for main and tags ('$relGroup')" (($relGroup.Length -gt 0) -and ($relGroup -notmatch 'github\.(ref|ref_name|sha|run_id)'))
 Check 'TC-546 release.yml publish step accepts a release another run already made' ($relYml -match '(?s)gh release create .*?gh release view \$tag')
+Check 'release.yml titles the release with the tag and the Dallas date' ($relYml -match '\$title = "\$tag \$\(\[char\]0xB7\) \$day"[\s\S]*--title \$title ')
 # TC-145 and the normal unzip name: the build works from folders with brackets, spaces, parentheses and &.
 # QA-17: an & with no space next to it needs quotes of its own on the way to cmd.
 foreach ($name in @("hwwidget-[1]-$PID", "hw widget-main (1) & co-$PID", "hwwidget&co-$PID")) {
