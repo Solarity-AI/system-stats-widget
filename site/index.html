@@ -30,7 +30,7 @@
   "name": "HW Widget",
   "description": "A taskbar pill that shows the temperature, CPU, memory, GPU and live download speed, with a details card.",
   "applicationCategory": "UtilitiesApplication",
-  "operatingSystem": "Windows 10, Windows 11, GNOME Shell 42-49, macOS 13 or later",
+  "operatingSystem": "Windows 11, Linux with GNOME, macOS",
   "url": "https://solarity-ai.github.io/system-stats-widget/",
   "downloadUrl": "https://github.com/Solarity-AI/system-stats-widget/releases/latest/download/hw-widget-windows.zip",
   "screenshot": "https://solarity-ai.github.io/system-stats-widget/og.png",
@@ -151,7 +151,7 @@ footer a{color:var(--dim)}
 
 <main id="main">
 <div class="wrap hero">
-  <span class="eyebrow">Free · Windows 10 and 11 · also GNOME and macOS</span>
+  <span class="eyebrow">Free · Windows 11 · also GNOME and macOS</span>
   <h1>Your PC's <span class="grad">temperature, CPU and GPU</span>, always on the taskbar</h1>
   <p class="lead">A small, colorful pill shows the temperature, CPU, memory, GPU and your live download speed. Click it for the details card with the busiest programs and a 24-hour chart. It is built on your PC and runs there only: no telemetry, no sign-up, and the widget makes no network calls; only the hourly release check asks GitHub for a newer release.</p>
   <div class="cta">
@@ -178,7 +178,7 @@ footer a{color:var(--dim)}
     <p class="sub">Glance at the pill, click it for the card, click again to close it, right-click for settings.</p>
     <div class="grid">
       <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0z"/></svg></div><h3>5 numbers in 1 pill</h3><p>Temperature, CPU, memory, GPU (or disk when there is no GPU) and download speed. Temperature, CPU, memory and GPU turn amber, then red, as they get high.</p></div>
-      <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h13"/></svg></div><h3>The busiest programs</h3><p>The card lists the 5 busiest programs under CPU, memory, each GPU and disk, the 5 hottest sensors and the 5 programs with the most open connections. <b>Show all programs</b> opens every program in a list you can search, filter and sort.</p></div>
+      <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h13"/></svg></div><h3>The busiest programs</h3><p>The card lists the busiest programs under CPU, memory, each GPU and disk, the hottest sensors and the programs with the most open connections: 5 in each list, 4 on a laptop screen. <b>Show all programs</b> opens every program in a list you can search, filter and sort.</p></div>
       <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 18l6-6 4 4 6-8"/></svg></div><h3>The last 24 hours</h3><p>A chart of CPU and temperature, from 5-minute averages kept for 15 days on your PC, with the day's peak and the 15-day peak.</p></div>
       <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2zM10 21h4"/></svg></div><h3>Alerts you can snooze</h3><p>A Windows notification when CPU or memory stays high, or the temperature stays hot, for over a minute. Snooze them for an hour or until tomorrow morning.</p></div>
       <div class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><h3>Private by design</h3><p>The widget makes no network calls; only the hourly release check asks GitHub for a newer release. The download speed comes from your network adapters' byte counters, not a speed test.</p></div>
@@ -191,7 +191,7 @@ footer a{color:var(--dim)}
   <div class="wrap split wide">
     <div>
       <h2>See which program is busy, not just that something is</h2>
-      <p class="sub">Open the card and each metric lists its 5 busiest programs: CPU as a share of all cores, memory as Task Manager shows it, each GPU's busiest engine, and data read for disk.</p>
+      <p class="sub">Open the card and each metric lists its busiest programs: CPU as a share of all cores, memory as Task Manager shows it, each GPU's busiest engine, and data read for disk.</p>
       <ul class="pace">
         <li><span class="dot" style="background:var(--teal)"></span><span><b>Read only while you look:</b> the per-program counters run only while the card or the list is open.</span></li>
         <li><span class="dot" style="background:#f2c97d"></span><span><b>Copies merged:</b> copies of a program count as 1 row.</span></li>
@@ -216,8 +216,8 @@ footer a{color:var(--dim)}
 
 <section id="install" class="band">
   <div class="wrap">
-    <h2>Install in a minute</h2>
-    <p class="sub">You need Windows 10 or 11. The widget is compiled on your PC with the C# compiler built into Windows: no SDK, no downloads at install time and no admin rights.</p>
+    <h2>Install in 3 steps</h2>
+    <p class="sub">You need Windows 11. The widget is compiled on your PC with the C# compiler built into Windows: no SDK, no downloads at install time and no admin rights.</p>
     <ol class="steps">
       <li><h3>Download and unzip</h3><p>Get the source from the <a href="https://github.com/Solarity-AI/system-stats-widget/releases/latest">latest release</a> and unzip it anywhere, or clone the repository.</p></li>
       <li><h3>Double-click the installer</h3><p>In that folder, double-click <b>Install HW Widget (Windows).cmd</b>. If Windows asks about a file from the internet, choose <b>Run</b> (or <b>More info → Run anyway</b>).</p>
@@ -226,14 +226,14 @@ footer a{color:var(--dim)}
       </li>
       <li><h3>Done</h3><p>The pill appears left of the tray right away and starts with Windows from now on. Running the installer again updates it. To remove it, double-click <b>Uninstall HW Widget (Windows).cmd</b>.</p></li>
     </ol>
-    <p class="fine">On Linux (GNOME Shell 42–49) or macOS 13 or later? <a href="https://github.com/Solarity-AI/system-stats-widget#install">The install guide</a> has one command for each.</p>
+    <p class="fine">On Linux with GNOME or on a Mac? <a href="https://github.com/Solarity-AI/system-stats-widget#install">The install guide</a> has one command for each and says what has been tested.</p>
   </div>
 </section>
 
 <section id="privacy">
   <div class="wrap">
     <h2>What it reads, and where it goes</h2>
-    <p class="sub">Everything comes from counters Windows already keeps. Nothing leaves your PC.</p>
+    <p class="sub">Everything comes from counters Windows already keeps, and the widget has no network code.</p>
     <div class="tablewrap">
     <table>
       <thead><tr><th scope="col"></th><th scope="col">Windows</th></tr></thead>
@@ -258,8 +258,8 @@ footer a{color:var(--dim)}
   <div class="wrap">
     <h2>Questions</h2>
     <details><summary><span>Why does TEMP show a dash?</span></summary><p>Some laptops, for example Intel Core Ultra machines, have no CPU sensor a normal user can read. Right-click the pill and choose <b>Enable CPU temperature (admin)</b>: after 1 admin prompt, a small helper reads it for the widget.</p></details>
-    <details><summary><span>Does it slow my PC down?</span></summary><p>It uses about 1% of 1 core and about 35 MB of memory. The per-program counters run only while the card or the program list is open.</p></details>
-    <details><summary><span>My antivirus blocked it</span></summary><p>The exe is unsigned and built on your PC, so an antivirus can block it. Add an exception for the repository folder and run the installer again; the <a href="https://github.com/Solarity-AI/system-stats-widget#windows-10-and-11">install guide</a> has the details for Bitdefender.</p></details>
+    <details><summary><span>Does it slow my PC down?</span></summary><p>In a 60-second measurement on a Windows 11 PC with the card closed it used 0.64% of 1 core and at most 40.0 MB of memory. The per-program counters run only while the card or the program list is open.</p></details>
+    <details><summary><span>My antivirus blocked it</span></summary><p>The exe is unsigned and built on your PC, so an antivirus can block it. Add an exception for the repository folder and run the installer again; the <a href="https://github.com/Solarity-AI/system-stats-widget#windows-11">install guide</a> has the details for Bitdefender.</p></details>
     <details><summary><span>Is the download speed a speed test?</span></summary><p>No. It is how fast data is arriving right now on your physical network adapters (Wi-Fi, Ethernet), local network traffic included.</p></details>
   </div>
 </section>
@@ -267,7 +267,7 @@ footer a{color:var(--dim)}
 <section class="final">
   <div class="wrap">
     <h2>Know what your PC is doing</h2>
-    <p class="sub" style="margin-left:auto;margin-right:auto">Free for Windows 10 and 11, GNOME and macOS. Installs in a minute.</p>
+    <p class="sub" style="margin-left:auto;margin-right:auto">Free for Windows 11, GNOME and macOS.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/Solarity-AI/system-stats-widget/releases/latest/download/hw-widget-windows.zip">Download for Windows</a>
       <a class="btn ghost" href="https://github.com/Solarity-AI/system-stats-widget">View on GitHub</a>
@@ -279,7 +279,7 @@ footer a{color:var(--dim)}
 <footer>
   <div class="wrap">
     <span>Made by <a href="https://solarityai.com">Solarity AI</a> · Always Better. © 2026 Solarity AI LLC. Solarity AI™ and the Solarity AI logo are trademarks of Solarity AI LLC. Free to use under the <a class="nw" href="https://github.com/Solarity-AI/system-stats-widget/blob/main/LICENSE">Solarity AI Use License</a>.</span>
-    <span>Not affiliated with Microsoft. Windows is a trademark of its owner.</span>
+    <span><a href="https://github.com/Solarity-AI/system-stats-widget/blob/main/docs/what-is-proven.md">What is proven</a> · Not affiliated with Microsoft. Windows is a trademark of its owner.</span>
   </div>
 </footer>
 <script>

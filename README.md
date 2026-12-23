@@ -3,6 +3,8 @@
 
 # System Stats Widget
 
+**Live demo:** https://solarity-ai.github.io/system-stats-widget/
+
 [![CI](https://github.com/Solarity-AI/system-stats-widget/actions/workflows/ci.yml/badge.svg)](https://github.com/Solarity-AI/system-stats-widget/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Solarity-AI/system-stats-widget)](https://github.com/Solarity-AI/system-stats-widget/releases/latest)
 [![License: Solarity AI Use License](https://img.shields.io/badge/license-Solarity%20AI%20Use-blue.svg)](LICENSE)
@@ -20,15 +22,25 @@ Open it for details: GPU temperature and memory, disk activity and upload speed.
 - **No admin or root rights**, no background service, no downloads at install time.
 - **No telemetry, and the widget makes no network calls.** The download speed is read from your network adapters' byte counters, not from a speed test. Only the hourly release check (see [Install](#install)) asks github.com for a newer release.
 
+## Start with 1 command
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File windows\tests\run.ps1 -SkipScripts
+```
+
+On a fresh clone in Windows 11, this builds the widget with Windows' own C# compiler and runs its self-test. It does not install the widget.
+A good run ends with `PASS windows-core (scripts-test.ps1 skipped)`. After it, `windows\bin\HWWidget.exe --render dist\demo` draws the pill and the card in every state as PNG files.
+Which claims of this page have a test: [what is proven](docs/what-is-proven.md).
+
 ## Quick start
 
 [Download the latest release](https://github.com/Solarity-AI/system-stats-widget/releases/latest), unzip it, then in that folder:
 
 | Platform | Install |
 | --- | --- |
-| Windows 10 and 11 | Double-click `Install HW Widget (Windows).cmd` |
-| Linux (GNOME Shell 42–49) | `sh linux/install.sh` |
-| macOS 13 or later | `./macos/install.sh` |
+| Windows 11 | Double-click `Install HW Widget (Windows).cmd` |
+| Linux (GNOME) | `sh linux/install.sh` |
+| macOS | `./macos/install.sh` |
 
 The pill starts right away (on GNOME, log out and back in once if the script asks) and starts with your computer from then on. Details, the optional CPU temperature helper and antivirus notes are under [Install](#install).
 
@@ -62,12 +74,12 @@ drawn 10% larger so it reads easily; the chart fills the spare height), in 2 col
 Memory (private working set, as Task Manager shows it), each GPU (busiest engine) and Disk, the **5 hottest sensors**
 and the **5 programs with the most open connections**, plus per-core CPU bars, each drive's used space and busy time and
 each network adapter's speeds. On a laptop-size screen the rows get compact, the chart moves beside the meters and
-the GPUs share 1 list, so every list still shows 5. The CPU value is Task Manager's "% Processor Utility", which
+the GPUs share 1 list, and every list shows 4. The CPU value is Task Manager's "% Processor Utility", which
 counts turbo, so the card also shows the busy time ("Busy 37% · Utility counts turbo").
 Windows has no per-process network counter without admin rights, so the Disk list ranks apps by the data they read,
 which counts disk reads and network downloads together, and the Network list ranks programs by open connections
 (established TCP connections and UDP endpoints); both say so.
-These counters are read only while the card is open, so the closed pill costs nothing extra.
+These counters are read only while the card or the program list is open.
 
 On Windows, the right-click menu also has:
 
@@ -85,7 +97,7 @@ The project website is in `site/`.
 
 Get the code first: [download the latest release](https://github.com/Solarity-AI/system-stats-widget/releases/latest) and unzip it, or clone the repository.
 
-### Windows 10 and 11
+### Windows 11
 
 Double-click `Install HW Widget (Windows).cmd`.
 
@@ -100,7 +112,7 @@ Antivirus: older versions installed through a PowerShell script, a registry Run 
 The pill sits on the taskbar left of the tray. Click it for the details card and click it again (or anywhere outside) to close it; right-click for settings.
 
 Sensors: Windows performance counters for CPU, memory and disk; the `GPU Engine` counters for GPU load, as Task Manager computes it; the graphics kernel (D3DKMT) for GPU names and temperature, with NVIDIA NVML as a fallback; ACPI thermal zones for the CPU temperature; and [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) or OpenHardwareMonitor when one is running.
-It uses about 1 % of 1 core and about 35 MB of memory, and hides itself while a full-screen app (a game, a video) is in front; a maximized window doesn't hide it.
+In a 60-second measurement on a Windows 11 PC with the card closed it used 0.64 % of 1 core and at most 40.0 MB of memory. It hides itself while a full-screen app (a game, a video) is in front; a maximized window doesn't hide it.
 
 #### No CPU temperature? Enable the helper (1 admin prompt)
 
@@ -123,11 +135,13 @@ The widget itself still runs without admin rights. It ignores readings older tha
 Turn the helper off from the same menu, which then reads **Remove CPU temperature helper (admin)**. `Uninstall HW Widget (Windows).cmd` also removes it.
 Reinstalling the widget doesn't update an installed helper: remove it and enable it again from the menu to get the new version.
 
-### Linux (GNOME Shell 42–49)
+### Linux (GNOME)
 
 ```bash
 sh linux/install.sh
 ```
+
+The script accepts GNOME Shell 42 to 49. Its checks run in Docker, and the extension has run in a headless GNOME Shell 42.9; a run on a real desktop and in the other versions is [not proven yet](docs/what-is-proven.md#not-proven-yet).
 
 Log out and back in once if the script asks you to.
 
@@ -139,11 +153,13 @@ Sensors: `/proc` for CPU, memory, disk and network (physical network adapters on
 On laptops whose NVIDIA GPU can sleep, the widget never wakes it: a sleeping GPU shows 0 % ("asleep" in the card), and an awake one is read at most every 30 s, only after it has been awake on its own for 25 s.
 Settings are saved in `~/.config/hwwidget/settings.json`.
 
-### macOS 13 or later
+### macOS
 
 ```bash
 ./macos/install.sh
 ```
+
+The app is built for macOS 13 or later and checked on GitHub's macOS 15 machine; a run on a physical Mac is [not proven yet](docs/what-is-proven.md#not-proven-yet).
 
 It needs the Command Line Tools (`xcode-select --install`), builds `HW Widget.app` into `~/Applications`, starts it and adds it to login items.
 
@@ -198,8 +214,8 @@ CI runs all 3 platforms on pull requests and on manual runs, each only when its 
 
 | Platform | Verified |
 | --- | --- |
-| Windows 11 | Running daily on a real laptop (Intel i7, NVIDIA Quadro): readings match Task Manager and `nvidia-smi` |
-| Linux / GNOME | Tested in Docker; the GNOME 42 build loads, draws and survives 5 disable/enable cycles in a headless GNOME Shell 42.9 on a real laptop (Intel Core, NVIDIA RTX 4000 Ada); not yet seen in a live desktop session |
+| Windows 11 | Build, self-test and pictures pass on a Windows 11 PC, and with the installer tests on GitHub's Windows Server 2025 runner; no recorded comparison of the readings with Task Manager and `nvidia-smi`, and no recorded run on Windows 10 |
+| Linux / GNOME | Tested in Docker; the GNOME 42 build loads, draws and survives 5 disable/enable cycles in a headless GNOME Shell 42.9 on a real laptop (Intel Core, NVIDIA RTX 4000 Ada); ([record](https://github.com/Solarity-AI/system-stats-widget/pull/111)); not yet seen in a live desktop session |
 | macOS | Builds, self-test, live probe and renders pass on GitHub's macOS runner (a VM without temperature sensors); not yet run on a physical Mac |
 
 Reports from real GNOME and Mac machines are welcome as [issues](https://github.com/Solarity-AI/system-stats-widget/issues).
