@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.11.0 (2026-12-23)
+
 - The README links the live demo and gives 1 command that builds and tests the widget, and a new page lists which claims have a test. The README and the website no longer promise Windows 10, because no run on it is recorded.
 
 ## 1.10.0 (2026-12-12)
