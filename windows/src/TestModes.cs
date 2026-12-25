@@ -824,6 +824,7 @@ namespace HwWidget
 
             WaveTwoChecks(check);
             WaveThreeChecks(check);
+            HelperChecks(check);
 
             lines.Add(string.Format("{0} passed, {1} failed", pass, fail));
             File.WriteAllLines(outFile, lines.ToArray());

@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Solarity-AI-Use
 // HW Widget for Windows - opt-in CPU temperature helper.
 // Some laptops (for example Intel Lunar Lake) expose no CPU temperature to normal users: the only ACPI zone is a
-// placeholder and the real sensors (Intel Dynamic Tuning / ESIF in root\wmi) are admin-only. After 1 UAC prompt
+// placeholder and the real sensors (Intel Dynamic Tuning / ESIF in root\wmi) are admin-only. Windows can lose the
+// class of those sensors at a restart while the driver still gives the data, so the helper also reads the driver's
+// data block by its id, without the class. After 1 UAC prompt
 // this installs a tiny copy of the widget as a SYSTEM scheduled task that reads those sensors and writes the value
 // to an admin-only folder that the widget reads without admin rights.
 // Safety: the elevated binary lives in %ProgramFiles% (admin-only), never in a user-writable folder, and it only
@@ -13,6 +15,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
@@ -45,6 +48,151 @@ namespace HwWidget
         }
     }
 
+    // 1 try of 1 sensor: a temperature, or NaN and the reason there is none. With a temperature, Why names the better
+    // sensors that failed (empty when the first one works).
+    public struct TempTry
+    {
+        public double TempC;
+        public string Source, Why;
+        public static TempTry Ok(double tempC, string source) { TempTry r; r.TempC = tempC; r.Source = source; r.Why = ""; return r; }
+        public static TempTry No(string why) { TempTry r; r.TempC = double.NaN; r.Source = ""; r.Why = why; return r; }
+    }
+
+    // The sensors in order of preference. The first one that gives a value wins; one that fails is tried again every
+    // minute, so a sensor that comes back later (also a better one than the sensor in use) is picked up by itself.
+    public sealed class TempSources
+    {
+        public const long RetryMs = 60000;
+        public const long GraceMs = 10000;       // a sensor that worked this recently is tried again at once
+        readonly string[] names;
+        readonly Func<TempTry>[] reads;
+        readonly long[] nextTry, lastGood;
+        readonly string[] why;
+        long anyGood = long.MinValue;
+
+        public TempSources(string[] names, Func<TempTry>[] reads)
+        {
+            this.names = names; this.reads = reads;
+            nextTry = new long[reads.Length]; lastGood = new long[reads.Length]; why = new string[reads.Length];
+            for (int i = 0; i < reads.Length; i++) { nextTry[i] = long.MinValue; lastGood[i] = long.MinValue; why[i] = ""; }
+        }
+
+        static bool Recent(long at, long nowMs) { return at != long.MinValue && nowMs - at < GraceMs; }
+
+        // No value: Why names every sensor and its reason. Why is empty while the last value is under 10 s old, so
+        // 1 missed read doesn't replace a good value.
+        public TempTry Read(long nowMs)
+        {
+            for (int i = 0; i < reads.Length; i++)
+            {
+                if (nowMs < nextTry[i]) continue;
+                TempTry r;
+                try { r = reads[i](); }
+                catch (Exception e) { r = TempTry.No(e.GetType().Name); }
+                if (!double.IsNaN(r.TempC)) { lastGood[i] = nowMs; anyGood = nowMs; why[i] = ""; r.Why = Reasons(i); return r; }
+                why[i] = r.Why;
+                if (!Recent(lastGood[i], nowMs)) nextTry[i] = nowMs + RetryMs;
+            }
+            return TempTry.No(Recent(anyGood, nowMs) ? "" : Reasons(reads.Length));
+        }
+
+        // "Intel class: missing (0x80041010) · Windows zone: none" for the first sensors that failed.
+        string Reasons(int count)
+        {
+            List<string> all = new List<string>();
+            for (int i = 0; i < count; i++) if (why[i].Length > 0) all.Add(names[i] + ": " + why[i]);
+            return string.Join(" · ", all.ToArray());
+        }
+    }
+
+    // Which ACPI zones have moved by 0.1 deg C or more: one that never moves is a placeholder, not a sensor.
+    public sealed class ZoneMoves
+    {
+        readonly Dictionary<string, double[]> seen = new Dictionary<string, double[]>();   // lowest, highest
+
+        // Returns the zones that haven't moved yet.
+        public ICollection<string> Still(IDictionary<string, double> tempsC)
+        {
+            List<string> still = new List<string>();
+            foreach (KeyValuePair<string, double> kv in tempsC)
+            {
+                double[] h;
+                if (!seen.TryGetValue(kv.Key, out h)) { h = new double[] { kv.Value, kv.Value }; seen[kv.Key] = h; }
+                h[0] = Math.Min(h[0], kv.Value); h[1] = Math.Max(h[1], kv.Value);
+                if (h[1] - h[0] < 0.1) still.Add(kv.Key);
+            }
+            return still;
+        }
+    }
+
+    // A driver's WMI data block, read by its id. It needs no class in root\wmi, only the running driver.
+    public static class WmiBlock
+    {
+        const uint FlagAllData = 0x1, FlagFixedSize = 0x10, FlagTooSmall = 0x20;
+        const int HeaderBytes = 60, ErrorInsufficientBuffer = 122, MaxBytes = 1 << 20;
+
+        [DllImport("advapi32.dll")] static extern int WmiOpenBlock(ref Guid id, uint access, out IntPtr handle);
+        [DllImport("advapi32.dll", EntryPoint = "WmiQueryAllDataW")] static extern int WmiQueryAllData(IntPtr handle, ref int bytes, byte[] buffer);
+        [DllImport("advapi32.dll")] static extern int WmiCloseBlock(IntPtr handle);
+
+        // Returns 0 and the first field of every instance, or the Windows error code (5 = no rights, 4200 = no driver
+        // offers this block).
+        public static int Read(Guid id, out List<double> firstFields)
+        {
+            firstFields = new List<double>();
+            IntPtr h;
+            int rc = WmiOpenBlock(ref id, 1, out h);   // 1 = WMIGUID_QUERY
+            if (rc != 0) return rc;
+            try
+            {
+                int size = 4096;
+                for (int attempt = 0; attempt < 5; attempt++)
+                {
+                    byte[] b = new byte[size];
+                    int got = size;
+                    rc = WmiQueryAllData(h, ref got, b);
+                    if (rc == 0) { firstFields = FirstFields(b, got); return 0; }
+                    if (rc != ErrorInsufficientBuffer || got > MaxBytes) return rc;
+                    size = Math.Max(got, size * 2);
+                }
+                return rc;
+            }
+            finally { WmiCloseBlock(h); }
+        }
+
+        // The first unsigned 32-bit field of every instance in a chain of WNODE_ALL_DATA records (wmistr.h).
+        // Everything outside the buffer is skipped.
+        public static List<double> FirstFields(byte[] b, int length)
+        {
+            List<double> r = new List<double>();
+            long total = Math.Min(length, b.Length), node = 0;
+            while (node + HeaderBytes <= total)
+            {
+                long end = Math.Min(total, node + U32(b, node)), next = U32(b, node + 12);
+                uint flags = U32(b, node + 44);
+                if ((flags & FlagAllData) != 0 && (flags & FlagTooSmall) == 0)
+                {
+                    long data = U32(b, node + 48), count = U32(b, node + 52);
+                    bool same = (flags & FlagFixedSize) != 0;
+                    if (node + HeaderBytes + (same ? 4 : count * 8) > end) count = 0;   // a damaged count
+                    for (long i = 0; i < count; i++)
+                    {
+                        long entry = node + HeaderBytes + (same ? 0 : i * 8);
+                        long size = U32(b, same ? entry : entry + 4);
+                        long at = node + (same ? data + i * ((size + 7) & ~7L) : U32(b, entry));   // instances start on 8 bytes
+                        if (size < 4 || at < node + HeaderBytes + 4 || at + 4 > end) { if (same) break; continue; }
+                        r.Add(U32(b, at));
+                    }
+                }
+                if (next == 0) break;
+                node += next;
+            }
+            return r;
+        }
+
+        static uint U32(byte[] b, long at) { return BitConverter.ToUInt32(b, (int)at); }
+    }
+
     public static class HelperFile
     {
         public const int MaxAgeSec = 15;
@@ -55,9 +203,45 @@ namespace HwWidget
 
         public static long UnixMs(DateTime utc) { return (long)(utc - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds; }
 
+        static string Clean(string text) { return (text ?? "").Replace("|", "/").Replace("\r", " ").Replace("\n", " "); }
+
         public static string Format(long unixMs, double tempC, string source)
         {
-            return string.Format(CultureInfo.InvariantCulture, "1|{0}|{1:0.0}|{2}", unixMs, tempC, (source ?? "").Replace("|", "/").Replace("\r", " ").Replace("\n", " "));
+            return string.Format(CultureInfo.InvariantCulture, "1|{0}|{1:0.0}|{2}", unixMs, tempC, Clean(source));
+        }
+
+        // A reading from a lower choice also says why the better sensors failed.
+        public static string Format(long unixMs, double tempC, string source, string why)
+        {
+            return Format(unixMs, tempC, source) + (string.IsNullOrEmpty(why) ? "" : "|" + Clean(why));
+        }
+
+        // No temperature: the value stays empty, which every widget version reads as "no reading", and the reason follows.
+        public static string FormatWhy(long unixMs, string why)
+        {
+            return string.Format(CultureInfo.InvariantCulture, "1|{0}||{1}", unixMs, Clean(why));
+        }
+
+        // Why the better sensors failed, for a line with a temperature ("" when the first sensor works).
+        public static string Note(string text)
+        {
+            string[] p = (text ?? "").Trim().Split('|');
+            return p.Length > 4 && p[2].Length > 0 ? p[4] : "";
+        }
+
+        // Why the card has no CPU temperature, from the helper's file (null: no file that counts).
+        public static string Hint(bool installed, string text, long nowUnixMs)
+        {
+            if (!installed) return "Right-click and choose Enable CPU temperature";
+            const string waiting = "Temperature helper installed, waiting for a reading";
+            string[] p = (text ?? "").Trim().Split(new char[] { '|' }, 4);
+            long at;
+            if (p.Length < 3 || p[0] != "1" || !long.TryParse(p[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out at)) return waiting;
+            if (at <= 0 || at > nowUnixMs + 5000) return waiting;
+            if (nowUnixMs - at > MaxAgeSec * 1000L)
+                return "The temperature helper gave nothing since " + new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(at).ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) +
+                    ": right-click, remove it and enable it again";
+            return p[2].Length == 0 && p.Length > 3 && p[3].Length > 0 ? "No CPU temperature · " + p[3] : waiting;
         }
 
         // Returns NaN unless the line is well-formed, fresh and plausible.
@@ -65,7 +249,7 @@ namespace HwWidget
         {
             source = "";
             if (string.IsNullOrEmpty(text)) return double.NaN;
-            string[] p = text.Trim().Split(new char[] { '|' }, 4);
+            string[] p = text.Trim().Split('|');
             long at; double t;
             if (p.Length < 3 || p[0] != "1") return double.NaN;
             if (!long.TryParse(p[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out at)) return double.NaN;
@@ -95,23 +279,34 @@ namespace HwWidget
             catch { return false; }
         }
 
-        public static double Read(out string source) { return ReadFrom(Dir, HelperSetup.Installed, UnixMs(DateTime.UtcNow), out source); }
+        // note: why the better sensors failed; without a temperature, why there is none.
+        public static double Read(out string source, out string note)
+        {
+            bool installed = HelperSetup.Installed;
+            string text = TextFrom(Dir, installed);
+            long now = UnixMs(DateTime.UtcNow);
+            double t = Parse(text, now, out source);
+            note = double.IsNaN(t) ? Hint(installed, text, now) : Note(text);
+            return t;
+        }
 
         // The reading counts only while the helper is installed and its folder is admin-owned.
         internal static double ReadFrom(string dir, bool installed, long nowUnixMs, out string source)
         {
-            source = "";
-            if (!installed || !AdminOwned(dir)) return double.NaN;
+            return Parse(TextFrom(dir, installed), nowUnixMs, out source);
+        }
+
+        internal static string TextFrom(string dir, bool installed)
+        {
+            if (!installed || !AdminOwned(dir)) return null;
             try
             {
                 string path = Path.Combine(dir, FileName);
-                if (!File.Exists(path)) return double.NaN;
-                string text;
+                if (!File.Exists(path)) return null;
                 using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                using (StreamReader r = new StreamReader(fs, Encoding.UTF8)) text = r.ReadToEnd();
-                return Parse(text, nowUnixMs, out source);
+                using (StreamReader r = new StreamReader(fs, Encoding.UTF8)) return r.ReadToEnd();
             }
-            catch { return double.NaN; }
+            catch { return null; }
         }
     }
 
@@ -135,25 +330,27 @@ namespace HwWidget
             catch { return null; }
         }
 
+        const string IntelSource = "Intel Dynamic Tuning (hottest sensor)";
+        // The Intel driver's data block behind EsifDeviceInformation; its first field is the temperature.
+        static readonly Guid IntelBlock = new Guid("AB27DB29-DB25-42E6-A3E7-28BD46BDB999");
+        static readonly ZoneMoves zoneMoves = new ZoneMoves();
+
         public static int Run()
         {
-            string dir = HelperFile.Dir, tmp = HelperFile.FilePath + ".tmp";
+            string dir = HelperFile.Dir;
             using (FileStream single = TryLock(dir))
             {
                 if (single == null) return 1;
+                TempSources sources = new TempSources(new string[] { "Intel class", "Intel driver", "Windows zone" }, new Func<TempTry>[] { ReadIntelClass, ReadIntelBlock, ReadZones });
+                Stopwatch clock = Stopwatch.StartNew();
                 while (true)
                 {
                     try
                     {
-                        string source;
-                        double t = ReadEsif(out source);
-                        if (double.IsNaN(t)) t = ReadAcpi(out source);
-                        if (!double.IsNaN(t) && Directory.Exists(dir))
-                        {
-                            File.WriteAllText(tmp, HelperFile.Format(HelperFile.UnixMs(DateTime.UtcNow), t, source), new UTF8Encoding(false));
-                            if (File.Exists(HelperFile.FilePath)) File.Replace(tmp, HelperFile.FilePath, null);
-                            else File.Move(tmp, HelperFile.FilePath);
-                        }
+                        TempTry r = sources.Read(clock.ElapsedMilliseconds);
+                        long at = HelperFile.UnixMs(DateTime.UtcNow);
+                        if (!double.IsNaN(r.TempC)) Save(dir, HelperFile.Format(at, r.TempC, r.Source, r.Why));
+                        else if (r.Why.Length > 0) Save(dir, HelperFile.FormatWhy(at, r.Why));
                     }
                     catch { }
                     Thread.Sleep(2000);
@@ -161,37 +358,72 @@ namespace HwWidget
             }
         }
 
-        static double ReadEsif(out string source)
+        static void Save(string dir, string line)
         {
-            source = "Intel Dynamic Tuning (hottest sensor)";
-            List<double> temps = new List<double>();
-            try
-            {
-                using (System.Management.ManagementObjectSearcher s = new System.Management.ManagementObjectSearcher(@"root\wmi", "SELECT Temperature FROM EsifDeviceInformation"))
-                using (System.Management.ManagementObjectCollection res = s.Get())
-                    foreach (System.Management.ManagementObject o in res)
-                        try { temps.Add(Convert.ToDouble(o["Temperature"], CultureInfo.InvariantCulture)); } catch { }
-            }
-            catch { }
-            return EsifPicker.Pick(temps);
+            if (!Directory.Exists(dir)) return;
+            string tmp = HelperFile.FilePath + ".tmp";
+            File.WriteAllText(tmp, line, new UTF8Encoding(false));
+            if (File.Exists(HelperFile.FilePath)) File.Replace(tmp, HelperFile.FilePath, null);
+            else File.Move(tmp, HelperFile.FilePath);
         }
 
-        static double ReadAcpi(out string source)
+        // Runs 1 query in root\wmi and gives each object to add; returns "" or the reason it failed.
+        static string Query(string wql, Action<System.Management.ManagementObject> add)
         {
-            source = "";
-            Dictionary<string, double> zones = new Dictionary<string, double>();
             try
             {
-                using (System.Management.ManagementObjectSearcher s = new System.Management.ManagementObjectSearcher(@"root\wmi", "SELECT InstanceName,CurrentTemperature FROM MSAcpi_ThermalZoneTemperature"))
+                using (System.Management.ManagementObjectSearcher s = new System.Management.ManagementObjectSearcher(@"root\wmi", wql))
                 using (System.Management.ManagementObjectCollection res = s.Get())
-                    foreach (System.Management.ManagementObject o in res)
-                        try { zones[Convert.ToString(o["InstanceName"])] = Convert.ToDouble(o["CurrentTemperature"], CultureInfo.InvariantCulture) / 10.0 - 273.15; } catch { }
+                    foreach (System.Management.ManagementObject o in res) try { add(o); } catch { }
+                return "";
             }
-            catch { }
-            string pick = ZonePicker.Pick(zones, null);
-            if (pick == null) return double.NaN;
-            source = "ACPI thermal zone " + ZonePicker.Short(pick);
-            return Math.Round(zones[pick], 1);
+            catch (System.Management.ManagementException e) { return ClassWhy((uint)e.ErrorCode); }
+            catch (Exception e) { return e.GetType().Name; }
+        }
+
+        internal static string ClassWhy(uint code)
+        {
+            return (code == 0x80041010 ? "missing" : code == 0x8004100C ? "not supported" : code == 0x80041003 ? "access denied" : "error") + " (0x" + code.ToString("X8") + ")";
+        }
+
+        internal static TempTry IntelTry(string failed, List<double> raw, string source)
+        {
+            if (failed.Length > 0) return TempTry.No(failed);
+            double t = EsifPicker.Pick(raw);
+            return double.IsNaN(t) ? TempTry.No("no live value from " + raw.Count + (raw.Count == 1 ? " sensor" : " sensors")) : TempTry.Ok(t, source);
+        }
+
+        static TempTry ReadIntelClass()
+        {
+            List<double> raw = new List<double>();
+            string failed = Query("SELECT Temperature FROM EsifDeviceInformation", delegate(System.Management.ManagementObject o) { raw.Add(Convert.ToDouble(o["Temperature"], CultureInfo.InvariantCulture)); });
+            return IntelTry(failed, raw, IntelSource);
+        }
+
+        static TempTry ReadIntelBlock()
+        {
+            List<double> raw;
+            int rc = WmiBlock.Read(IntelBlock, out raw);
+            return IntelTry(rc == 0 ? "" : BlockWhy(rc), raw, IntelSource);
+        }
+
+        internal static string BlockWhy(int rc) { return (rc == 4200 ? "no data" : rc == 5 ? "access denied" : "error") + " (" + rc.ToString(CultureInfo.InvariantCulture) + ")"; }
+
+        static TempTry ReadZones()
+        {
+            Dictionary<string, double> zones = new Dictionary<string, double>();
+            string failed = Query("SELECT InstanceName,CurrentTemperature FROM MSAcpi_ThermalZoneTemperature",
+                delegate(System.Management.ManagementObject o) { zones[Convert.ToString(o["InstanceName"])] = Convert.ToDouble(o["CurrentTemperature"], CultureInfo.InvariantCulture) / 10.0 - 273.15; });
+            return ZoneTry(failed, zones, zoneMoves.Still(zones));
+        }
+
+        // A zone counts only after it has moved: a fixed value is a placeholder.
+        internal static TempTry ZoneTry(string failed, IDictionary<string, double> zones, ICollection<string> still)
+        {
+            if (failed.Length > 0) return TempTry.No(failed);
+            string pick = ZonePicker.Pick(zones, still);
+            if (pick != null) return TempTry.Ok(Math.Round(zones[pick], 1), "ACPI thermal zone " + ZonePicker.Short(pick));
+            return TempTry.No(zones.Count == 0 ? "none" : "no real sensor, only a fixed value");
         }
     }
 

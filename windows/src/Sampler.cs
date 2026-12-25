@@ -30,7 +30,7 @@ namespace HwWidget
         public double CpuBusyPercent = double.NaN; // "% Processor Time": busy time without turbo; NaN when CpuPercent already is busy time
         public double CpuTempC = double.NaN;
         public string CpuTempSource = "";
-        public string CpuTempHint = "";            // why there is no CPU temperature, shown in the card
+        public string CpuTempHint = "";            // why there is no CPU temperature, or why a better sensor failed; shown in the card
         public double RamPercent = double.NaN;
         public double RamUsedGB = double.NaN;
         public double RamTotalGB = double.NaN;
@@ -649,8 +649,9 @@ namespace HwWidget
             if (done && list != null) foreach (KeyValuePair<string, double> kv in lhmAll) list[kv.Key] = kv.Value;
             if (!done)
             {
-                string hsrc;
-                double ht = HelperFile.Read(out hsrc);
+                string hsrc, note;
+                double ht = HelperFile.Read(out hsrc, out note);
+                s.CpuTempHint = note;
                 if (!double.IsNaN(ht)) { s.CpuTempC = ht; s.CpuTempSource = hsrc; done = true; if (list != null) list["CPU · " + hsrc] = ht; }
             }
             if (!done || list != null) SampleZones(s, done, list);
@@ -684,8 +685,8 @@ namespace HwWidget
             {
                 s.CpuTempC = Math.Round(zones[pick], 1);
                 s.CpuTempSource = "ACPI thermal zone " + ZonePicker.Short(pick);
+                s.CpuTempHint = "";
             }
-            else s.CpuTempHint = HelperSetup.Installed ? "Temperature helper installed, waiting for a reading" : "Right-click and choose Enable CPU temperature";
         }
 
         bool TryLhm(HwSnapshot s)

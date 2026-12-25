@@ -43,7 +43,7 @@ when `docker info` doesn't answer within 15 s.
 
 - `windows/src/*.cs`: the Windows app (`Sampler.cs` reads sensors, `Processes.cs` ranks the busiest processes for the details
   card, `Render.cs` formats and draws, `TestModes.cs` holds the self-test checks and `--render`, with more checks in
-  `TestHover.cs` and `TestWave3.cs`). It is C# 5 only, built by
+  `TestHover.cs`, `TestWave3.cs` and `TestHelper.cs`). `Helper.cs` is the admin-only CPU temperature helper. It is C# 5 only, built by
   the in-box .NET Framework `csc.exe` through `windows/build.cmd`: no `?.`, `$"..."`, `nameof` or expression-bodied members.
 - `linux/gnome-extension/hwwidget@solarity.ai/`: the GNOME extension (`sensors.js`, `model.js`, `render.js`).
 - `linux/tests/run.js`: the GNOME extension's checks; `linux/tests/install-test.sh` tests the install and uninstall scripts;

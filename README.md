@@ -132,6 +132,8 @@ After 1 UAC prompt, this does 3 things:
 
 The widget itself still runs without admin rights. It ignores readings older than 15 seconds.
 
+The helper reads the Intel sensors through their Windows class first, then straight from the Intel driver (this also works when Windows has lost the class after a restart), then the ACPI zones. A sensor that fails is tried again every minute, and the details card says which sensor failed and why.
+
 Turn the helper off from the same menu, which then reads **Remove CPU temperature helper (admin)**. `Uninstall HW Widget (Windows).cmd` also removes it.
 Reinstalling the widget doesn't update an installed helper: remove it and enable it again from the menu to get the new version.
 
@@ -184,7 +186,7 @@ Each command removes the widget, its startup entry, its settings and the hourly 
 
 | Problem | What to do |
 | --- | --- |
-| TEMP shows a dash on Windows | Enable the CPU temperature helper (above), or run LibreHardwareMonitor. |
+| TEMP shows a dash on Windows | Enable the CPU temperature helper (above), or run LibreHardwareMonitor. With the helper on, click the pill: the Temperature row says which sensor failed. If it says the helper gave nothing since a date, remove the helper and enable it again. |
 | TEMP shows `GPU°` | The CPU has no readable sensor, so the GPU temperature is shown instead. |
 | The pill doesn't appear on GNOME | Log out and back in once; then check `gnome-extensions info hwwidget@solarity.ai`. |
 | The Windows pill disappeared | A full-screen app is in front; it comes back when you leave full screen. |
@@ -196,7 +198,7 @@ Each command removes the widget, its startup entry, its settings and the hourly 
 | Platform | Command | What it checks |
 | --- | --- | --- |
 | Any | `sh tools/verify.sh` (`windows-core`, `windows`, `linux`, `macos-core`, `macos` or `privacy` for 1 platform) | Every check this machine can run, 1 PASS, FAIL or SKIP line per platform; `windows-core` is the 30 s loop for a change in `windows/src` |
-| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 244 sensor, helper, click-toggle, install, layout, outside-click, strip-order, card-size, formatting, busiest-process, connection, hottest-sensor, full-screen, contrast, accessibility, alert, snooze, watchdog, every-taskbar, history chart, program list, settings reload, menu and exe-details checks |
+| Windows | `windows\build.cmd`, then `windows\bin\HWWidget.exe --selftest out.txt` | 260 sensor, helper, click-toggle, install, layout, outside-click, strip-order, card-size, formatting, busiest-process, connection, hottest-sensor, full-screen, contrast, accessibility, alert, snooze, watchdog, every-taskbar, history chart, program list, settings reload, menu and exe-details checks |
 | Windows | `windows\tests\scripts-test.ps1` | 77 build, install, uninstall and release-zip checks (folder names with brackets, spaces, parentheses, `&`, `^`, `%41`, `!` and non-ASCII letters; a fresh self-test report; the Startup shortcut; rollback of a build that fails its self-test or exits with any other code; the Task Scheduler install; the uninstaller's cleanup when the widget can't remove itself; the installers' exit codes; the hourly release check turned on only after a good install and off by the uninstaller; the release zip and its checksum; the release skill and workflow never start 2 racing Release runs, and a run that finds the release already made passes) |
 | Windows | `windows\tests\widget-release-update-test.ps1` | 28 checks of the hourly release check against a fake release on disk: register, the hourly task it builds, up to date, install a newer release, refuse a bad or missing checksum, never downgrade, a failed installer, an installer that leaves a program running, unregister |
 | Windows | `powershell -File tools\package.ps1` | Builds the release download in `dist\`: `hw-widget-windows.zip`, `SHA256SUMS.txt` and `release-notes.md`; fails when `AppInfo.Version`, the newest CHANGELOG version and the tag differ |
