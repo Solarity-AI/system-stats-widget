@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.11.2 (2026-12-25)
+
+- Windows: the CPU temperature helper tries every sensor again within 10 seconds while none gives a value, for example right after a start or after sleep; in 1.11.1 this took up to 1 minute.
+
 ## 1.11.1 (2026-12-25)
 
 - Windows: the CPU temperature helper can now read the Intel sensors straight from the Intel driver when Windows has lost their class after a restart, and it looks for a lost sensor again every minute. An installed helper gets this only after you remove it and enable it again from the menu.
