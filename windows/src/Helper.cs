@@ -60,21 +60,23 @@ namespace HwWidget
 
     // The sensors in order of preference. The first one that gives a value wins; one that fails is tried again every
     // minute, so a sensor that comes back later (also a better one than the sensor in use) is picked up by itself.
+    // While no sensor gives a value, all are tried every 10 s: a first read that fails at start or after sleep, or a
+    // zone that hasn't moved yet, doesn't cost a minute.
     public sealed class TempSources
     {
-        public const long RetryMs = 60000;
+        public const long RetryMs = 60000, BlankRetryMs = 10000;
         public const long GraceMs = 10000;       // a sensor that worked this recently is tried again at once
         readonly string[] names;
         readonly Func<TempTry>[] reads;
-        readonly long[] nextTry, lastGood;
+        readonly long[] lastTry, lastGood;
         readonly string[] why;
         long anyGood = long.MinValue;
 
         public TempSources(string[] names, Func<TempTry>[] reads)
         {
             this.names = names; this.reads = reads;
-            nextTry = new long[reads.Length]; lastGood = new long[reads.Length]; why = new string[reads.Length];
-            for (int i = 0; i < reads.Length; i++) { nextTry[i] = long.MinValue; lastGood[i] = long.MinValue; why[i] = ""; }
+            lastTry = new long[reads.Length]; lastGood = new long[reads.Length]; why = new string[reads.Length];
+            for (int i = 0; i < reads.Length; i++) { lastTry[i] = long.MinValue; lastGood[i] = long.MinValue; why[i] = ""; }
         }
 
         static bool Recent(long at, long nowMs) { return at != long.MinValue && nowMs - at < GraceMs; }
@@ -83,15 +85,16 @@ namespace HwWidget
         // 1 missed read doesn't replace a good value.
         public TempTry Read(long nowMs)
         {
+            long wait = Recent(anyGood, nowMs) ? RetryMs : BlankRetryMs;
             for (int i = 0; i < reads.Length; i++)
             {
-                if (nowMs < nextTry[i]) continue;
+                if (lastTry[i] != long.MinValue && nowMs - lastTry[i] < wait && !Recent(lastGood[i], nowMs)) continue;
+                lastTry[i] = nowMs;
                 TempTry r;
                 try { r = reads[i](); }
                 catch (Exception e) { r = TempTry.No(e.GetType().Name); }
                 if (!double.IsNaN(r.TempC)) { lastGood[i] = nowMs; anyGood = nowMs; why[i] = ""; r.Why = Reasons(i); return r; }
                 why[i] = r.Why;
-                if (!Recent(lastGood[i], nowMs)) nextTry[i] = nowMs + RetryMs;
             }
             return TempTry.No(Recent(anyGood, nowMs) ? "" : Reasons(reads.Length));
         }
@@ -388,9 +391,9 @@ namespace HwWidget
 
         internal static TempTry IntelTry(string failed, List<double> raw, string source)
         {
-            if (failed.Length > 0) return TempTry.No(failed);
             double t = EsifPicker.Pick(raw);
-            return double.IsNaN(t) ? TempTry.No("no live value from " + raw.Count + (raw.Count == 1 ? " sensor" : " sensors")) : TempTry.Ok(t, source);
+            if (!double.IsNaN(t)) return TempTry.Ok(t, source);   // also when the query failed after some sensors answered
+            return TempTry.No(failed.Length > 0 ? failed : "no live value from " + raw.Count + (raw.Count == 1 ? " sensor" : " sensors"));
         }
 
         static TempTry ReadIntelClass()
@@ -420,10 +423,9 @@ namespace HwWidget
         // A zone counts only after it has moved: a fixed value is a placeholder.
         internal static TempTry ZoneTry(string failed, IDictionary<string, double> zones, ICollection<string> still)
         {
-            if (failed.Length > 0) return TempTry.No(failed);
             string pick = ZonePicker.Pick(zones, still);
             if (pick != null) return TempTry.Ok(Math.Round(zones[pick], 1), "ACPI thermal zone " + ZonePicker.Short(pick));
-            return TempTry.No(zones.Count == 0 ? "none" : "no real sensor, only a fixed value");
+            return TempTry.No(failed.Length > 0 ? failed : zones.Count == 0 ? "none" : "no real sensor, only a fixed value");
         }
     }
 
