@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.11.1 (2026-12-25)
+
 - Windows: the CPU temperature helper can now read the Intel sensors straight from the Intel driver when Windows has lost their class after a restart, and it looks for a lost sensor again every minute. An installed helper gets this only after you remove it and enable it again from the menu.
 - Windows: the details card says which temperature sensor failed and why, or since when the helper gave nothing, instead of "waiting for a reading".
 
