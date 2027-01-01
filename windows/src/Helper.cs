@@ -370,12 +370,17 @@ namespace HwWidget
             else File.Move(tmp, HelperFile.FilePath);
         }
 
+        internal static System.Management.ManagementObjectSearcher NewSearcher(string wql)
+        {
+            return WmiLimits.Searcher(WmiLimits.Scope(@"root\wmi"), wql);
+        }
+
         // Runs 1 query in root\wmi and gives each object to add; returns "" or the reason it failed.
         static string Query(string wql, Action<System.Management.ManagementObject> add)
         {
             try
             {
-                using (System.Management.ManagementObjectSearcher s = new System.Management.ManagementObjectSearcher(@"root\wmi", wql))
+                using (System.Management.ManagementObjectSearcher s = NewSearcher(wql))
                 using (System.Management.ManagementObjectCollection res = s.Get())
                     foreach (System.Management.ManagementObject o in res) try { add(o); } catch { }
                 return "";
@@ -386,7 +391,7 @@ namespace HwWidget
 
         internal static string ClassWhy(uint code)
         {
-            return (code == 0x80041010 ? "missing" : code == 0x8004100C ? "not supported" : code == 0x80041003 ? "access denied" : "error") + " (0x" + code.ToString("X8") + ")";
+            return (code == 0x80041010 ? "missing" : code == 0x8004100C ? "not supported" : code == 0x80041003 ? "access denied" : code == 0x00040004 ? "timed out" : "error") + " (0x" + code.ToString("X8") + ")";
         }
 
         internal static TempTry IntelTry(string failed, List<double> raw, string source)

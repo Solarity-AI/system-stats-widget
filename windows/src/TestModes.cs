@@ -143,6 +143,7 @@ namespace HwWidget
                 foreach (string k in kinds)
                 {
                     bool compact = k.StartsWith("compact");
+                    if (k == "live") live.TakenUtc = DateTime.UtcNow;
                     HwSnapshot s = k == "live" ? live : k == "compact-hot" ? Fake("hot") : compact || k == "snoozed" ? Fake("normal") : Fake(k);
                     foreach (float sc in scales)
                     {
@@ -428,6 +429,118 @@ namespace HwWidget
                 xml.Contains("<Command>\"C:\\A &amp; B\\HWWidget.exe\"</Command><Arguments>--watchdog</Arguments>") && xml.Contains("<Interval>PT5M</Interval>") &&
                 xml.Contains("<StartBoundary>2026-11-28T14:01:00</StartBoundary>") && xml.Contains("<UserId>S-1-5-21-1</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel>") &&
                 xml.Contains("<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>") && xml.Contains("<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>"));
+        }
+
+        // #676: stale readings show dashes (with interval-aware limit), watchdog heartbeat follows live readings with
+        // start/sleep grace, and WMI calls in Sampler.cs and Helper.cs have a 5 s timeout.
+        static void StaleAndWatchdogChecks(Action<string, bool> check)
+        {
+            Palette dp = Palette.For(true);
+
+            // 1. 16 s reading shows dashes in every cell; 5 s reading keeps its values.
+            HwSnapshot stale16 = Fake("normal"); stale16.TakenUtc = DateTime.UtcNow.AddSeconds(-16);
+            Cell[] staleCells = Painter.Cells(stale16, false, Fourth.Auto, true, dp);
+            bool allDash = staleCells.Length == 5 && Array.TrueForAll(staleCells, delegate(Cell cell) { return cell.Value == Fmt.Dash && double.IsNaN(cell.Frac) && cell.Level == 0; });
+            HwSnapshot fresh5 = Fake("normal"); fresh5.TakenUtc = DateTime.UtcNow.AddSeconds(-5);
+            Cell[] freshCells = Painter.Cells(fresh5, false, Fourth.Auto, true, dp);
+            bool freshKept = freshCells.Length == 5 && freshCells[0].Value == "61°" && freshCells[1].Value == "23%" && freshCells[2].Value == "58%" && freshCells[3].Value == "12%" && freshCells[4].Value == "178K";
+            check("#676 stale: a 16 s reading shows dashes in every cell, a 5 s reading keeps its values", allDash && freshKept);
+
+            // 2. Reading interval above 15 s raises the stale limit; card snapshot blanks when stale; backward clock jump over 5 s counts as stale.
+            DateTime t0 = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+            HwSnapshot snap = Fake("normal"); snap.TakenUtc = t0;
+            Cell[] at15 = Painter.Cells(snap, false, Fourth.Auto, true, dp, t0.AddSeconds(15), 2);
+            Cell[] at16 = Painter.Cells(snap, false, Fourth.Auto, true, dp, t0.AddSeconds(16), 2);
+            Cell[] longIntFresh = Painter.Cells(snap, false, Fourth.Auto, true, dp, t0.AddSeconds(20), 20);
+            Cell[] longIntStale = Painter.Cells(snap, false, Fourth.Auto, true, dp, t0.AddSeconds(61), 20);
+            Cell[] clockSkewOk = Painter.Cells(snap, false, Fourth.Auto, true, dp, t0.AddSeconds(-2), 2);
+            Cell[] clockBackStale = Painter.Cells(snap, false, Fourth.Auto, true, dp, t0.AddSeconds(-10), 2);
+            HwSnapshot cardLive = Painter.LiveSnapshot(snap, t0.AddSeconds(5), 2);
+            HwSnapshot cardStale = Painter.LiveSnapshot(snap, t0.AddSeconds(16), 2);
+            check("#676 stale: a reading interval above 15 s raises the limit, and a stale card snapshot blanks",
+                Painter.StaleLimitSec(2) == 15 && Painter.StaleLimitSec(5) == 15 && Painter.StaleLimitSec(20) == 60 &&
+                at15[1].Value == "23%" && at16[1].Value == Fmt.Dash &&
+                longIntFresh[0].Value == "61°" && longIntFresh[1].Value == "23%" &&
+                Array.TrueForAll(longIntStale, delegate(Cell cell) { return cell.Value == Fmt.Dash; }) &&
+                clockSkewOk[1].Value == "23%" && clockBackStale[1].Value == Fmt.Dash &&
+                Painter.HeaderState(cardLive) == "Live" && Painter.HeaderState(cardStale).StartsWith("Waiting") && double.IsNaN(cardStale.CpuPercent));
+
+            // 3. Watchdog heartbeat written every 20 s while readings arrive and stops when readings stop (made-up clock).
+            BeatTracker bt = new BeatTracker();
+            bool b0 = bt.ShouldBeat(t0, 2);
+            bt.RecordSample(t0.AddSeconds(2));
+            bool b19 = bt.ShouldBeat(t0.AddSeconds(19), 2);
+            bt.RecordSample(t0.AddSeconds(19));
+            bool b20 = bt.ShouldBeat(t0.AddSeconds(20), 2);
+            bt.RecordSample(t0.AddSeconds(39));
+            bool b40 = bt.ShouldBeat(t0.AddSeconds(40), 2);
+            // Readings stop after t0 + 39 s: ticks keep running, beats must stop completely.
+            bool anyAfterStop = false;
+            for (int sec = 50; sec <= 300; sec += 10) if (bt.ShouldBeat(t0.AddSeconds(sec), 2)) anyAfterStop = true;
+            bool st1, st2;
+            string wd1 = Watchdog.Decide(true, false, true, 180, true, false, out st1);
+            string wd2 = Watchdog.Decide(true, false, true, 480, true, st1, out st2);
+            check("#676 heartbeat: written every 20 s while readings arrive and stops when readings stop",
+                b0 && !b19 && b20 && b40 && !anyAfterStop && wd1 == "none" && st1 && wd2 == "replace");
+
+            // 4. Slow first reading after start and after sleep causes no restart, while a permanent hang after either stops beating.
+            BeatTracker startBt = new BeatTracker();
+            DateTime lastBeat = t0;
+            bool startGrace = startBt.ShouldBeat(t0, 2);
+            bool extraBeforeFirst = false;
+            for (int sec = 10; sec <= 80; sec += 10) if (startBt.ShouldBeat(t0.AddSeconds(sec), 2)) extraBeforeFirst = true;
+            bool startWdStale;
+            string startWd = Watchdog.Decide(true, false, true, (t0.AddSeconds(80) - lastBeat).TotalSeconds, true, false, out startWdStale);
+            startBt.RecordSample(t0.AddSeconds(90));
+            bool resumedAfterStart = startBt.ShouldBeat(t0.AddSeconds(91), 2);
+
+            BeatTracker sleepBt = new BeatTracker();
+            sleepBt.ShouldBeat(t0, 2);
+            sleepBt.RecordSample(t0.AddSeconds(38));
+            sleepBt.ShouldBeat(t0.AddSeconds(40), 2);
+            DateTime wakeAt = t0.AddHours(2);   // 2-hour sleep jump
+            bool wakeGrace = sleepBt.ShouldBeat(wakeAt, 2);
+            bool extraAfterWake = false;
+            for (int sec = 10; sec <= 60; sec += 10) if (sleepBt.ShouldBeat(wakeAt.AddSeconds(sec), 2)) extraAfterWake = true;
+            bool wakeWdStale;
+            string wakeWd = Watchdog.Decide(true, false, true, 60, true, false, out wakeWdStale);
+            sleepBt.RecordSample(wakeAt.AddSeconds(65));
+            bool resumedAfterWake = sleepBt.ShouldBeat(wakeAt.AddSeconds(66), 2);
+            // Short sleep (< 60 s) via OnResume also grants 1 grace beat, then stops until a reading arrives.
+            sleepBt.OnResume();
+            bool shortWakeGrace = sleepBt.ShouldBeat(wakeAt.AddSeconds(80), 2);
+            bool hungAfterWake = false;
+            for (int sec = 100; sec <= 320; sec += 20) if (sleepBt.ShouldBeat(wakeAt.AddSeconds(sec), 2)) hungAfterWake = true;
+            check("#676 heartbeat: a slow first reading after start or after sleep causes no restart, and a hang stops beating",
+                startGrace && !extraBeforeFirst && startWd == "none" && !startWdStale && resumedAfterStart &&
+                wakeGrace && !extraAfterWake && wakeWd == "none" && !wakeWdStale && resumedAfterWake &&
+                shortWakeGrace && !hungAfterWake);
+
+            // 5. Interval above 15 s keeps beating between readings; backward clock step resumes beating once a fresh reading arrives.
+            BeatTracker slowInt = new BeatTracker();
+            slowInt.ShouldBeat(t0, 20);
+            slowInt.RecordSample(t0.AddSeconds(2));
+            bool beatAt20 = slowInt.ShouldBeat(t0.AddSeconds(20), 20);
+            bool beatAt40 = slowInt.ShouldBeat(t0.AddSeconds(40), 20);
+            bool stoppedAt70 = !slowInt.ShouldBeat(t0.AddSeconds(70), 20);
+            DateTime back = t0.AddMinutes(-30);
+            slowInt.RecordSample(back);
+            bool beatAfterBack = slowInt.ShouldBeat(back.AddSeconds(1), 20);
+            check("#676 heartbeat: a reading interval above 15 s and a backward clock step keep beating while readings arrive",
+                beatAt20 && beatAt40 && stoppedAt70 && beatAfterBack);
+
+            // 6. WMI calls in Sampler.cs and Helper.cs have a 5-second timeout.
+            TimeSpan five = TimeSpan.FromSeconds(5);
+            System.Management.ManagementScope lhmScope = LhmReader.NewScope(@"root\LibreHardwareMonitor");
+            using (System.Management.ManagementObjectSearcher lhmSrch = LhmReader.NewSearcher(lhmScope))
+            using (System.Management.ManagementObjectSearcher helperSrch = SensorHelper.NewSearcher("SELECT Temperature FROM EsifDeviceInformation"))
+            {
+                check("#676 wmi: Sampler.cs and Helper.cs WMI scopes and searchers use a 5 s timeout",
+                    WmiLimits.Timeout == five && lhmScope.Path.NamespacePath == @"root\LibreHardwareMonitor" && lhmScope.Options.Timeout == five &&
+                    lhmSrch.Scope.Options.Timeout == five && lhmSrch.Options.Timeout == five &&
+                    helperSrch.Scope.Path.NamespacePath == @"root\wmi" && helperSrch.Scope.Options.Timeout == five && helperSrch.Options.Timeout == five &&
+                    SensorHelper.ClassWhy(0x00040004) == "timed out (0x00040004)");
+            }
         }
 
         public static int SelfTest(string outFile)
@@ -825,6 +938,7 @@ namespace HwWidget
             WaveTwoChecks(check);
             WaveThreeChecks(check);
             HelperChecks(check);
+            StaleAndWatchdogChecks(check);
 
             lines.Add(string.Format("{0} passed, {1} failed", pass, fail));
             File.WriteAllLines(outFile, lines.ToArray());

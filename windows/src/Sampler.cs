@@ -392,6 +392,7 @@ namespace HwWidget
             }
             catch { }
             if (WantProcesses && procs != null) try { s.Drives = procs.Drives(diskBusy); } catch { }
+            s.TakenUtc = DateTime.UtcNow;
             return s;
         }
 
@@ -697,7 +698,7 @@ namespace HwWidget
                 if (!Due(now, lhmCheckAt, 60000)) return false;
                 lhmCheckAt = now;
                 lhm = LhmReader.Open();
-                if (lhm == null) return false;
+                if (lhm == null) { lhmCheckAt = NowMs(); return false; }
             }
             if (Due(now, lhmReadAt, 3000))
             {
@@ -706,7 +707,7 @@ namespace HwWidget
                 Dictionary<string, double> all = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
                 double t = LhmReader.Read(lhm, out name, all);
                 lhmAll = all;
-                if (double.IsNaN(t)) { lhm = null; lhmTemp = double.NaN; return false; }
+                if (double.IsNaN(t)) { lhm = null; lhmCheckAt = NowMs(); lhmTemp = double.NaN; return false; }
                 lhmTemp = t; lhmName = name;
             }
             if (double.IsNaN(lhmTemp)) return false;
@@ -726,11 +727,35 @@ namespace HwWidget
         }
     }
 
+    // 5-second limit on WMI connections and queries so a hung WMI service or provider cannot stall a sampler thread.
+    internal static class WmiLimits
+    {
+        public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+
+        public static System.Management.ManagementScope Scope(string ns)
+        {
+            System.Management.ConnectionOptions opt = new System.Management.ConnectionOptions();
+            opt.Timeout = Timeout;
+            return new System.Management.ManagementScope(ns, opt);
+        }
+
+        public static System.Management.ManagementObjectSearcher Searcher(System.Management.ManagementScope scope, string wql)
+        {
+            System.Management.EnumerationOptions opt = new System.Management.EnumerationOptions();
+            opt.Timeout = Timeout;
+            return new System.Management.ManagementObjectSearcher(scope, new System.Management.ObjectQuery(wql), opt);
+        }
+    }
+
     // LibreHardwareMonitor / OpenHardwareMonitor publish sensors over WMI while they run (best CPU source on desktops).
     internal static class LhmReader
     {
         static readonly string[] Namespaces = { @"root\LibreHardwareMonitor", @"root\OpenHardwareMonitor" };
         static readonly string[] Preferred = { "CPU Package", "Core (Tctl/Tdie)", "Core (Tdie)", "Core (Tctl)", "Core Max", "Core Average", "CPU Cores" };
+        const string SensorQuery = "SELECT Name,Value,Parent FROM Sensor WHERE SensorType='Temperature'";
+
+        internal static System.Management.ManagementScope NewScope(string ns) { return WmiLimits.Scope(ns); }
+        internal static System.Management.ManagementObjectSearcher NewSearcher(System.Management.ManagementScope sc) { return WmiLimits.Searcher(sc, SensorQuery); }
 
         public static object Open()
         {
@@ -738,7 +763,7 @@ namespace HwWidget
             {
                 try
                 {
-                    System.Management.ManagementScope sc = new System.Management.ManagementScope(ns);
+                    System.Management.ManagementScope sc = NewScope(ns);
                     sc.Connect();
                     string dummy;
                     if (!double.IsNaN(Read(sc, out dummy, null))) return sc;
@@ -755,9 +780,8 @@ namespace HwWidget
             try
             {
                 System.Management.ManagementScope sc = (System.Management.ManagementScope)scope;
-                System.Management.ObjectQuery q = new System.Management.ObjectQuery("SELECT Name,Value,Parent FROM Sensor WHERE SensorType='Temperature'");
                 Dictionary<string, double> found = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-                using (System.Management.ManagementObjectSearcher srch = new System.Management.ManagementObjectSearcher(sc, q))
+                using (System.Management.ManagementObjectSearcher srch = NewSearcher(sc))
                 using (System.Management.ManagementObjectCollection res = srch.Get())
                 {
                     foreach (System.Management.ManagementObject o in res)

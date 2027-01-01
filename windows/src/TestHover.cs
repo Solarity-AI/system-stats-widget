@@ -195,6 +195,7 @@ namespace HwWidget
                 foreach (string k in new string[] { "top", "hot", "live" })
                     foreach (float sc in new float[] { 1f, 1.5f })
                     {
+                        if (k == "live") live.TakenUtc = DateTime.UtcNow;
                         HwSnapshot s = k == "live" ? live : Fake(k);
                         using (Bitmap card = Painter.Card(s, false, Palette.For(dark), sc, k == "hot", null, FakeTrend(k == "hot").View(FakeNow), workW, workH))
                         {
