@@ -175,11 +175,38 @@ namespace HwWidget
 
         static Color ValueColor(int level, Palette p) { return level == 2 ? p.Crit : level == 1 ? p.Warn : p.Text; }
 
+        public const int StaleSeconds = 15;
+
+        // A reading older than 15 s — or 3 reading intervals when the user sets an interval above 5 s — counts as stale,
+        // so a user interval above 15 s never turns live cells to dashes between normal refreshes.
+        public static int StaleLimitSec(int intervalSec)
+        {
+            long scaled = Math.Max(0L, (long)intervalSec) * 3L;
+            return scaled > int.MaxValue ? int.MaxValue : (int)Math.Max(StaleSeconds, scaled);
+        }
+
+        // True when the snapshot is missing, older than the stale limit, or more than 5 s ahead of the clock.
+        public static bool IsStale(HwSnapshot s, DateTime nowUtc, int intervalSec)
+        {
+            if (s == null) return true;
+            double age = (nowUtc - s.TakenUtc).TotalSeconds;
+            return age > StaleLimitSec(intervalSec) || age < -5.0;
+        }
+
+        // Returns s while it is fresh, else a blank snapshot (all NaN -> dashes) so stopped readings never look live.
+        public static HwSnapshot LiveSnapshot(HwSnapshot s, DateTime nowUtc, int intervalSec)
+        {
+            if (!IsStale(s, nowUtc, intervalSec)) return s;
+            HwSnapshot blank = new HwSnapshot();
+            blank.TakenUtc = s == null ? nowUtc : s.TakenUtc;
+            return blank;
+        }
+
         public static bool ShowsGpu(HwSnapshot s, Fourth f)
         {
             if (f == Fourth.Gpu) return true;
             if (f == Fourth.Disk) return false;
-            return s.Gpus.Length > 0 && !double.IsNaN(s.GpuPercent);
+            return s != null && s.Gpus.Length > 0 && !double.IsNaN(s.GpuPercent);
         }
 
         // What a screen reader announces for the pill: "TEMP 61°, CPU 23%, RAM 58%, DISK unknown".
@@ -192,6 +219,13 @@ namespace HwWidget
 
         public static Cell[] Cells(HwSnapshot s, bool fahrenheit, Fourth fourth, bool download, Palette p)
         {
+            return Cells(s, fahrenheit, fourth, download, p, DateTime.UtcNow, 2);
+        }
+
+        public static Cell[] Cells(HwSnapshot s, bool fahrenheit, Fourth fourth, bool download, Palette p, DateTime nowUtc, int intervalSec)
+        {
+            bool showGpu = ShowsGpu(s, fourth);
+            if (IsStale(s, nowUtc, intervalSec)) s = new HwSnapshot();
             List<Cell> cells = new List<Cell>();
 
             // 1. temperature: CPU, else GPU (labelled so) when the machine exposes no CPU sensor.
@@ -209,7 +243,7 @@ namespace HwWidget
 
             cells.Add(Metric("CPU", s.CpuPercent, 75, 90, CpuA, CpuB, p));
             cells.Add(Metric("RAM", s.RamPercent, 80, 90, RamA, RamB, p));
-            if (ShowsGpu(s, fourth)) cells.Add(Metric("GPU", s.GpuPercent, 85, 95, GpuA, GpuB, p));
+            if (showGpu) cells.Add(Metric("GPU", s.GpuPercent, 85, 95, GpuA, GpuB, p));
             else cells.Add(Metric("DISK", s.DiskPercent, 80, 95, DskA, DskB, p));
             if (download) cells.Add(Down(s.NetDownBps, p));
             return cells.ToArray();

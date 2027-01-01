@@ -65,6 +65,9 @@ namespace HwWidget
         readonly TrendHistory trend = new TrendHistory(TrendHistory.DefaultPath);   // the card's "Last 24 hours" chart
         ProcViewForm procView;   // "Show all programs"
         volatile bool viewOpen;  // the sampler reads every program only while that window is open
+        readonly BeatTracker beats = new BeatTracker();   // gates the watchdog heartbeat on live readings
+        bool lastWasStale;   // forces 1 redraw when readings turn stale while the sampler thread is stuck
+        PowerModeChangedEventHandler onPower;
 
         public WidgetForm()
         {
@@ -89,6 +92,11 @@ namespace HwWidget
             // included. React to the activation at once instead of waiting for the next poll.
             onForeground = delegate { try { if (!stopping) BeginInvoke(new Action(KeepAboveTaskbar)); } catch { } };
             try { fgHook = Native.SetWinEventHook(Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, onForeground, 0, 0, Native.WINEVENT_OUTOFCONTEXT); } catch { }
+            onPower = delegate(object s, PowerModeChangedEventArgs ev)
+            {
+                if (ev.Mode == PowerModes.Resume) { beats.OnResume(); try { if (!stopping) wake.Set(); } catch { } }
+            };
+            try { SystemEvents.PowerModeChanged += onPower; } catch { }
             tick.Start();
         }
 
@@ -108,8 +116,9 @@ namespace HwWidget
                 {
                     smp.WantProcesses = cardOpen || viewOpen;
                     smp.WantAllProcesses = viewOpen;
-                    try { last = smp.Sample(); } catch { }
-                    try { if (IsHandleCreated && !stopping) BeginInvoke(new Action(OnSample)); } catch { }
+                    bool got = false;
+                    try { last = smp.Sample(); got = true; } catch { }
+                    if (got) try { if (IsHandleCreated && !stopping) BeginInvoke(new Action(OnSample)); } catch { }
                     // Right after the card opens, the per-process rates need a 2nd reading: take it in 1 s.
                     wake.WaitOne(smp.QuickResample ? 1000 : cfg.IntervalSec * 1000);
                 }
@@ -129,12 +138,16 @@ namespace HwWidget
             catch { return true; }
         }
 
-        Cell[] CurrentCells() { return Painter.Cells(last, cfg.Fahrenheit, cfg.FourthMetric, cfg.Download, Palette.For(dark)); }
+        HwSnapshot ShownSnapshot() { return Painter.LiveSnapshot(last, DateTime.UtcNow, cfg.IntervalSec); }
+
+        Cell[] CurrentCells() { return Painter.Cells(last, cfg.Fahrenheit, cfg.FourthMetric, cfg.Download, Palette.For(dark), DateTime.UtcNow, cfg.IntervalSec); }
 
         void OnSample()
         {
             ReloadIfChanged();
             HwSnapshot s = last;
+            beats.RecordSample(s.TakenUtc);
+            lastWasStale = false;
             trend.Add(Alerts.UnixSec(DateTime.UtcNow), s.CpuPercent, TrendTemp(s), s.RamPercent, s.GpuPercent);
             if (ViewShown) procView.SetData(s.AllProcs);
             Redraw();
@@ -289,7 +302,7 @@ namespace HwWidget
         {
             ticks++;
             SyncPlaced();
-            if (ticks % Watchdog.BeatTicks == 1) Watchdog.Beat();   // the watchdog's sign that the UI thread still runs
+            if (beats.ShouldBeat(DateTime.UtcNow, cfg.IntervalSec)) Watchdog.Beat();   // written while readings arrive (plus start/wake grace)
             if (ticks % 4 == 0) Housekeep(); else KeepAboveTaskbar();
             HoverLogic();
             bool open = card.Shown2;
@@ -300,6 +313,8 @@ namespace HwWidget
 
         void Housekeep()
         {
+            bool stale = Painter.IsStale(last, DateTime.UtcNow, cfg.IntervalSec);
+            if (stale != lastWasStale) { lastWasStale = stale; Redraw(); }
             if (ticks % 8 == 0) { bool d = ReadDark(); if (d != dark) { dark = d; Redraw(); } }
             IntPtr tray = Native.FindWindowW("Shell_TrayWnd", null);
             // The shared widget strip at the top of the primary monitor is the bar when it exists; the taskbar,
@@ -475,14 +490,15 @@ namespace HwWidget
             float scale = at == null ? this.scale : at.Scale;
             // A screen reader hears the card's rows, not only its name; the pill keeps its own text.
             TrendView tv = trend.View(Alerts.UnixSec(DateTime.UtcNow));
-            string spoken = Painter.CardAccessibleText(last, cfg.Fahrenheit);
+            HwSnapshot shown = ShownSnapshot();
+            string spoken = Painter.CardAccessibleText(shown, cfg.Fahrenheit);
             if (Painter.HasTrend(tv)) spoken += ", last 24 hours: " + Painter.TrendPeak(tv, cfg.Fahrenheit).Replace(" · ", ", ").ToLowerInvariant();
             if (spoken != card.AccessibleName) { card.AccessibleName = spoken; card.Text = "HW Widget details: " + spoken; }
             // The card is sized from the monitor the pill is on, in DIP (all of its work area, wide and tall), so a monitor or
             // DPI change gives the new size at the next draw.
             float monW = (mon.Right - mon.Left) / scale, monH = (mon.Bottom - mon.Top) / scale;
             float workW = (work.Right - work.Left) / scale, workH = (work.Bottom - work.Top) / scale;
-            using (Bitmap b = Painter.Card(last, cfg.Fahrenheit, Palette.For(dark), scale, pinned, SnoozeNote(), tv, monW, monH, workW, workH))
+            using (Bitmap b = Painter.Card(shown, cfg.Fahrenheit, Palette.For(dark), scale, pinned, SnoozeNote(), tv, monW, monH, workW, workH))
             {
                 int m = (int)Math.Round(Painter.CardMargin * scale), gap = 0;   // the body lands exactly on the work area
                 int x = ZOrder.CardX(anchor.X + anchor.Width / 2, b.Width, m, gap, work);
@@ -579,7 +595,7 @@ namespace HwWidget
         void ShowAll()
         {
             if (procView == null || procView.IsDisposed) procView = new ProcViewForm(cfg, delegate { cfg.Save(); });
-            procView.SetData(last.AllProcs);
+            procView.SetData(ShownSnapshot().AllProcs);
             procView.Show();
             if (procView.WindowState == FormWindowState.Minimized) procView.WindowState = FormWindowState.Normal;
             procView.Activate();
@@ -776,6 +792,7 @@ namespace HwWidget
             Watchdog.ExitedByUser();
             stopping = true; wake.Set(); tick.Stop();
             if (fgHook != IntPtr.Zero) { Native.UnhookWinEvent(fgHook); fgHook = IntPtr.Zero; }
+            if (onPower != null) { try { SystemEvents.PowerModeChanged -= onPower; } catch { } onPower = null; }
             try { if (worker != null) worker.Join(2000); } catch { }
             SolarityWidgets.Strip.Leave(Handle);   // the strip's host closes the gap the pill leaves
             card.HideQuiet(); HideQuiet();
@@ -787,6 +804,7 @@ namespace HwWidget
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             stopping = true; wake.Set();
+            if (onPower != null) { try { SystemEvents.PowerModeChanged -= onPower; } catch { } onPower = null; }
             if (IsHandleCreated) SolarityWidgets.Strip.Leave(Handle);
             base.OnFormClosing(e);
         }

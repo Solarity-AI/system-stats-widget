@@ -5,9 +5,10 @@
 // every 5 minutes. It changes nothing unless the widget should be running:
 //   - the user chose Exit (the widget leaves an "exited-by-user" marker; the next start removes it), or
 //   - Start with Windows is off  -> nothing happens.
-// Otherwise it starts the widget when none is running, and replaces a widget whose UI heartbeat (the "heartbeat" file,
-// rewritten every 20 s by the UI thread) is stale and that is either not responding or was already stale on the previous
-// check. Right after sleep the heartbeat is always old, so one stale check alone never replaces a healthy widget.
+// Otherwise it starts the widget when none is running, and replaces a widget whose heartbeat (the "heartbeat" file,
+// rewritten every 20 s by the UI thread while readings arrive, plus 1 beat at start and after sleep) is stale and that
+// is either not responding or was already stale on the previous check. Right after sleep the heartbeat is always old,
+// so one stale check alone never replaces a healthy widget.
 // Actions go to watchdog.log in the settings folder. The same rules as the Claude and Codex usage widgets' watchdog.
 // C# 5 only: compiled by the in-box .NET Framework compiler (csc.exe v4.x).
 using System;
@@ -21,6 +22,45 @@ using System.Threading;
 
 namespace HwWidget
 {
+    // Decides when the UI thread writes the watchdog heartbeat: once at start, once after sleep/wake, and then every
+    // 20 s only while fresh readings arrive. Pure and clock-injected so the self-test verifies it without waiting.
+    internal sealed class BeatTracker
+    {
+        public const double IntervalSeconds = 20;
+        public const double SleepGapSeconds = 60;
+        DateTime lastBeatUtc = DateTime.MinValue;
+        DateTime lastSampleUtc = DateTime.MinValue;
+        DateTime lastTickUtc = DateTime.MinValue;
+        volatile bool woke;
+
+        // Records the UTC time of a reading that just arrived on the UI thread.
+        public void RecordSample(DateTime takenUtc) { lastSampleUtc = takenUtc; }
+
+        // Marks a resume from sleep so a slow first reading after sleep gets 1 grace beat instead of a restart.
+        public void OnResume() { woke = true; }
+
+        // True when the UI thread should write Watchdog.Beat() at nowUtc.
+        public bool ShouldBeat(DateTime nowUtc, int sampleIntervalSec)
+        {
+            bool first = lastTickUtc == DateTime.MinValue;
+            bool sleepGap = !first && (nowUtc - lastTickUtc).TotalSeconds >= SleepGapSeconds;
+            lastTickUtc = nowUtc;
+            bool grace = first || sleepGap || woke;
+            woke = false;
+            if (grace)
+            {
+                lastBeatUtc = nowUtc;
+                return true;
+            }
+            bool due = lastBeatUtc == DateTime.MinValue || nowUtc < lastBeatUtc || (nowUtc - lastBeatUtc).TotalSeconds >= IntervalSeconds;
+            if (!due || lastSampleUtc == DateTime.MinValue) return false;
+            double age = (nowUtc - lastSampleUtc).TotalSeconds;
+            if (age > Painter.StaleLimitSec(sampleIntervalSec) || age < -5.0) return false;
+            lastBeatUtc = nowUtc;
+            return true;
+        }
+    }
+
     internal static class Watchdog
     {
         public const string TaskName = "HW Widget watchdog";
@@ -62,7 +102,7 @@ namespace HwWidget
                 DateTime.TryParseExact(p[1], "yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out utc);
         }
 
-        // Called by the widget's UI thread: at start and every 20 s. A failed write only makes the heartbeat older.
+        // Called by the widget's UI thread: at start, on resume from sleep, and every 20 s while readings arrive.
         public static void Beat()
         {
             try { Directory.CreateDirectory(Dir); File.WriteAllText(HeartbeatPath, BeatText(Process.GetCurrentProcess().Id, DateTime.UtcNow)); } catch { }
