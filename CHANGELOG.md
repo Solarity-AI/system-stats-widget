@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.12.0 (2027-01-01)
+
 - Windows: stopped readings older than 15 seconds (or 3 refresh intervals) now show dashes, the watchdog heartbeat stops when readings stop so a hung sensor triggers a restart, and WMI sensor queries time out after 5 seconds.
 
 ## 1.11.2 (2026-12-25)
